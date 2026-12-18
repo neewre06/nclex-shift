@@ -1,4 +1,29 @@
-# NCLEX Shift · v0.54-R44.4 (iPhone and offline app)
+# NCLEX Shift · v0.54-R45.0 (Readiness core)
+
+## R45.0 on top of R44.4
+No clinical content, card, case or artwork changed. All 210 cards stay draft. Backups from R43.6.2 onward still import.
+
+- **Card frames.** Each of the 210 cards and each of the 291 case questions (501 items) has a frame for its step on a five-step ladder:
+  New → **Common** (Seen) → **Uncommon** (Learned) → **Rare** (Held) → **Holo** (Locked in).
+  - Uncommon: right once without a hint.
+  - Rare: right without a hint again, 7 or more days after the first unaided right answer.
+  - Holo: right without a hint 21 or more days after it. A card also needs one linked case question right without a hint.
+  - Only answers without help count. The Strategy Lens, Tired Rescue's Reveal Answer, and a right answer after a miss on the same round count as Seen, never more. Same-day second looks in the review don't count.
+  - A miss restarts the clock. Anything once Learned stays at least Uncommon. Nothing is random, nothing is sold.
+- **Spaced checks.** When an item can move up today, it joins the daily review after your missed questions, inside the same daily limit. Open misses stay with the Recall Queue and are never doubled up. A card that only lacks its case question is checked with one linked case question.
+- **Today bar.** The hero shows one tick per review in your daily limit ("Today 4 of 12"), the ladder bar in frame colours with this week's rise, and a link to the Readiness Board. The Today card's border shows its frame and says what moves it up next.
+- **Frame up.** When an answer lifts an item to Rare or Holo, a sheet shows the dates that earned it, the four-step track, what the next frame needs and how its bed changed. During a Focus Sprint it waits until the sprint ends, so sprint feedback stays at the end.
+- **Readiness Board** (Ward > Readiness Board, or tap the ladder bar): the ladder totals, how each frame is earned, 8 beds (one per 2026 client-need area, biggest exam share first) whose lamps brighten with the share at Rare or Holo, "Review 5 from the dimmest bed", and judgement steps by NCJMM step.
+- **First open after the update:** earlier answers become Seen or Learned. Their dates aren't known, so the spacing clock starts that day; nothing starts above Uncommon.
+- **Draft mapping for review:** which exam area each card belongs to (by its system line) and which case files count as its topic (by registry branch) live in `ready.js` (`CARD_AREA`, `CARD_BRANCH`). Case questions use their case's client need.
+- Saved inside main progress as `ready`, so it travels in backups. New file: `ready.js`.
+
+## Put it on your iPhone
+See the R44.4 section below. To update the live site, upload this version's files over the old ones; the app shows **A new version is ready · Update** and your progress stays.
+
+---
+
+# Earlier: v0.54-R44.4 (iPhone and offline app)
 
 ## R44.4 on top of R44.3
 No clinical content, card, case or artwork changed. All 210 cards stay draft. Saved data and backups are unchanged.

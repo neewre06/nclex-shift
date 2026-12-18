@@ -1,4 +1,4 @@
-/* NCLEX Shift · offline and Home Screen support (R44.4).
+/* NCLEX Shift · offline and Home Screen support (R44.4; R45.0 build).
    Opened from a web address, the app saves itself on this device so it works offline afterwards.
    Opened from a file (file://), nothing here runs: the app works exactly as before. */
 (function (root) {

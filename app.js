@@ -321,13 +321,13 @@ const NAV_ICONS = {
 };
 const NAVSUB = {
   recall: [['hyfeed','V2 Visual Cards'], ['recall','Pearls'], ['wall','Memory Wall'], ['blindspots','Recall Queue'], ['binder','Binder']],
-  ward: [['files','Case Files (' + (window.CASES ? window.CASES.length : 50) + ')'], ['skills','Skill Trees'], ['comm','Station Board']],
+  ward: [['ready','Readiness Board'], ['files','Case Files (' + (window.CASES ? window.CASES.length : 50) + ')'], ['skills','Skill Trees'], ['comm','Station Board']],
   exam: [['exam','Focus Sprints'], ['blueprint','2026 Blueprint']],
   more: [['more','Plan'], ['space','Study Space'], ['settings','Backup & Settings']]
 };
 function subnav() {
   const g = ['hyfeed','recall','pearlbook','pearls','wall','blindspots','binder'].includes(view) ? 'recall'
-    : ['files','skills','comm'].includes(view) ? 'ward'
+    : ['ready','files','skills','comm'].includes(view) ? 'ward'
     : ['exam','sprint','blueprint','trial'].includes(view) ? 'exam'
     : ['more','space','settings'].includes(view) ? 'more' : null;
   if (!g || view === 'pearls' || view === 'sprint') return '';
@@ -346,7 +346,7 @@ function render(focus) {
   if (view !== 'sprint' && sprintRun && sprintRun.done) { sprintRun = null; st = withSprint(st, null); if (ls) E.save(ls, st); }
   const cur = view === 'review' ? 'review'
     : ['hyfeed','recall','pearlbook','pearls','wall','blindspots','rq','binder'].includes(view) ? 'hyfeed'
-    : ['files','file','skills','comm'].includes(view) ? 'files'
+    : ['ready','files','file','skills','comm'].includes(view) ? 'files'
     : ['exam','sprint','blueprint','trial'].includes(view) ? 'exam'
     : ['more','space','settings'].includes(view) ? 'more'
     : 'today';
@@ -385,6 +385,7 @@ function render(focus) {
   else if (view === 'blueprint') html = blueprintView();
   else if (view === 'comm') html = commView();
   else if (view === 'skills') html = skillsView();
+  else if (view === 'ready') html = readyView();
   else if (view === 'more') html = planView();
   else if (view === 'space') html = spaceView();
   else if (view === 'settings') html = settingsView();
@@ -398,6 +399,7 @@ function render(focus) {
   app.innerHTML = subnav() + html;
   if (view === 'today' && !st.shift && typeof cmTickStart === 'function') cmTickStart();
   if (rpK) app.insertAdjacentHTML('beforeend', rpSheet());
+  else if (frameUp && RD && !(view === 'sprint' && sprintRun && !sprintRun.done)) { app.insertAdjacentHTML('beforeend', frameSheet()); const fh = document.getElementById('fuh'); if (fh) fh.focus({ preventScroll: true }); focus = false; }
   if (focus) {
     const h = app.querySelector('h1');
     if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: false }); }
@@ -478,7 +480,7 @@ function dayParts() {
   const satPearls = PL && st.pearls && st.pearls.sat ? st.pearls.sat.ids.length : 0;
   const nextCase = DS.items.find(x => !x.done);
   const nextCsObj = nextCase ? FILES.find(c => c.id === nextCase.id) : null;
-  const rqS = RQ ? rqSum() : { now: 0, due: 0 };
+  const rqS = RQ ? rvSum() : { now: 0, due: 0, total: 0 };
 
   // 1-tap primary CTA above the fold
   let heroTitle, heroSub, heroBtn, heroSecondary = '';
@@ -491,8 +493,8 @@ function dayParts() {
     heroSub = `You’re on ${PHN[PH.indexOf(sh.phase)]}${sh.phase === 'rounds' ? ', question ' + (sh.r + 1) + ' of ' + sh.rounds.length : ''}. Everything you did is saved.`;
     heroBtn = `<button type="button" class="hero-cta" data-act="go">Resume shift</button>`;
   } else if (rqS.now > 0) {
-    heroTitle = `${rqS.now} review${rqS.now === 1 ? '' : 's'} ready`;
-    heroSub = `Questions you missed, back on their due day.${rqS.due > rqS.now ? ` ${rqS.due - rqS.now} more wait their turn.` : ''}`;
+    heroTitle = `${rqS.now} review${rqS.now === 1 ? '' : 's'} ${rqS.doneToday ? 'left today' : 'ready'}`;
+    heroSub = `${rqS.checks ? 'Missed questions and spaced checks' : 'Questions you missed'}, back on their due day.${rqS.total > rqS.now ? ` ${rqS.total - rqS.now} more wait their turn.` : ''}`;
     heroBtn = `<button type="button" class="hero-cta" data-act="rq-start">Start review</button>`;
     heroSecondary = rqS.now > RQ.TIRED ? `<button type="button" class="hero-sub" data-act="rq-tired">Just ${RQ.TIRED}, I’m tired</button>` : nextCsObj ? `<button type="button" class="hero-sub" data-file="${esc(nextCsObj.id)}">Or open ${esc(nextCsObj.title)}</button>` : '';
   } else if (duePearls > 0) {
@@ -517,7 +519,8 @@ function dayParts() {
     heroSecondary = `<button type="button" class="hero-sub" data-nav="files">Browse Case Files</button>`;
   }
 
-  const hero = `<section class="shift-hero" aria-labelledby="t"><p class="eyebrow" style="color:rgba(255,255,255,.8);margin:0">${esc(dToday)}${rqS.doneToday ? ` · ${rqS.doneToday} reviewed today` : ''}${st.offset ? ' · test clock' : ''}</p><h1 id="t">${esc(heroTitle)}</h1><p>${o.back && !sh ? `Welcome back. It’s been ${o.gap} days, and nothing reset. ` : ''}${esc(heroSub)}</p><div class="row" style="gap:10px;flex-wrap:wrap">${heroBtn}${heroSecondary}</div></section>`;
+  const ups = RD ? RD.upsToday(st, dToday) : 0, busy = sh || (sprintRun && !sprintRun.done);
+  const hero = `<section class="shift-hero" aria-labelledby="t"><p class="eyebrow" style="color:rgba(255,255,255,.8);margin:0">${esc(dToday)}${ups ? ` · <span class="rd-ups">${ups} framed up today</span>` : ''}${st.offset ? ' · test clock' : ''}</p><h1 id="t">${esc(heroTitle)}</h1>${busy || !RQ ? '' : rdTodayBar(rqS)}<p>${o.back && !sh ? `Welcome back. It’s been ${o.gap} days, and nothing reset. ` : ''}${esc(heroSub)}</p>${busy ? '' : rdHeroBar()}<div class="row" style="gap:10px;flex-wrap:wrap">${heroBtn}${heroSecondary}</div></section>`;
 
   const what0 = [p.handoff.length ? p.handoff.length + ' due card' + (p.handoff.length > 1 ? 's' : '') : '', p.intro ? '1 new card' : '', p.rounds.length ? p.rounds.length + ' question' + (p.rounds.length > 1 ? 's' : '') : ''].filter(Boolean).join(' + ');
   const chip = (name, val, label, cur) => `<label class="chip"><input type="radio" name="${name}" value="${val}"${cur === val ? ' checked' : ''}><span>${label}</span></label>`;
@@ -565,7 +568,7 @@ function wardStrip() {
 }
 function today() {
   const P = dayParts(), rem = BK ? BK.reminderStatus(st, E.today(st)) : { due: false };
-  return `${builderOn() ? pilotOpenBar() : ''}${P.hero}${window.HY_V054 ? HY_V054.renderTodayCard(st) : ''}${wardStrip()}
+  return `${builderOn() ? pilotOpenBar() : ''}${P.hero}${window.HY_V054 ? rdTodayCard(HY_V054.renderTodayCard(st)) : ''}${wardStrip()}
   ${window.OFFLINE && OFFLINE.state.waiting ? `<p class="today-foot"><button type="button" class="link" data-act="app-update">A new version is ready · Update</button></p>` : ''}
   ${rem.due ? `<p class="today-foot"><button type="button" class="link" data-nav="settings">Back up your progress · ${rem.daysSince == null ? 'never backed up' : 'last backup ' + rem.daysSince + ' days ago'}</button></p>` : ''}`;
 }
@@ -663,12 +666,16 @@ function rqSum() { return RQ.summary(st, E.today(st), rqElig); }
 function rqDay(d) { const t = E.today(st); if (d === RQ.add(t, 1)) return 'tomorrow'; const [y, m, x] = d.split('-').map(Number); return 'on ' + new Date(y, m - 1, x).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); }
 // Runs at start, after a restore and after a reset: repairs the saved queue, or starts one from misses already on record.
 function rqBoot() {
-  rq = null; if (!RQ) return;
-  const hy = window.HY_V054 ? HY_V054.loadUi().arcadeStats : null, s = RQ.seed(st, E.today(st), hy);
-  if (JSON.stringify(s.recall) !== JSON.stringify(st.recall)) { st = s; if (ls) E.save(ls, st); }
+  rq = null; frameUp = null;
+  if (RQ) {
+    const hy = window.HY_V054 ? HY_V054.loadUi().arcadeStats : null, s = RQ.seed(st, E.today(st), hy);
+    if (JSON.stringify(s.recall) !== JSON.stringify(st.recall)) { st = s; if (ls) E.save(ls, st); }
+  }
+  rdBoot();
 }
 // Any scored case or sprint question. Help from the Strategy Lens is not a miss, and not proof of recall either.
 function rqNote(s, id, sc, sure, lens) {
+  s = rdNote(s, 'i:' + id, sc.points === sc.max, !lens);
   if (!RQ) return s;
   const k = 'item:' + id, t = E.today(s), full = sc.points === sc.max;
   if (!full) return RQ.miss(s, k, t, sure ? 'sure' : sc.points > 0 ? 'partial' : 'wrong');
@@ -679,7 +686,7 @@ function rqNoteComm(s, res) {
   const k = 'comm:' + res.cid, t = E.today(s); return v.ok ? RQ.right(s, k, t) : RQ.miss(s, k, t, v.why);
 }
 function rqStart(max) {
-  const list = RQ.session(st, E.today(st), rqElig, rqGroup, max);
+  const list = rvList(max);
   rq = { list, i: 0, log: [] }; rqFresh(); view = 'rq'; render(true); window.scrollTo(0, 0);
 }
 function rqFresh() { Object.assign(rq, { show: false, fb: null, who: null, trig: null, step: 0, verbs: [] }); held = null; }
@@ -690,6 +697,7 @@ function rqCommit(ok, opt) {
   if (cur.retry) s = RQ.retried(s, cur.k);
   else {
     s = RQ.answer(s, cur.k, { ok, unsure: !!opt.unsure, why: opt.why }, t);
+    s = rdNote(s, rdKeyOf(cur.k), ok, true);
     if (!ok) rq.list.splice(Math.min(rq.list.length, rq.i + 1 + RQ.RETRY_AFTER), 0, { k: cur.k, retry: true });
     rq.log.push({ k: cur.k, ok });
   }
@@ -698,7 +706,7 @@ function rqCommit(ok, opt) {
 }
 function rqLine(cur) {
   if (cur.retry) return rq.fb.ok ? 'Good second look. It still comes back tomorrow, because same-day repeats don’t count.' : 'Still settling. It comes back tomorrow.';
-  const x = RQ.rec(st, cur.k); if (!x) return '';
+  const x = RQ.rec(st, cur.k); if (!x) { const r = rdKeyOf(cur.k); return RD && r && RD_CTX.area[r] ? 'Spaced check. Frame: ' + RD.FRAMES[rdStep(r)] + '. ' + rdNextLine(r) : ''; }
   if (x.done) return 'Repaired: five right answers on five different days.';
   return (rq.fb.ok ? rq.fb.unsure ? 'Right, but not sure, so it repeats this gap. ' : `Step ${x.step} of ${RQ.GAPS.length}. ` : 'You’ll see it once more today. ') + 'Comes back ' + rqDay(x.due) + '.';
 }
@@ -745,9 +753,9 @@ function rqComm(cur, q) {
   ${fb ? rqFoot(cur, row(fb.whoOk, esc(p.who)) + (ev ? row(fb.trigOk, `The trigger that matters: ${esc((trigs.find(x => x.id === ev.ask) || {}).text || '')}.`) + row(fb.actOk, esc(ev.why)) : p.why ? `<p class="small" style="margin:0">${esc(p.why)}</p>` : '')) : ''}`;
 }
 function rqView() {
-  const S = rqSum(), cur = rqCur();
+  const S = rvSum(), cur = rqCur();
   if (!rq || !cur) {
-    const L = rq ? rq.log : [], ok = L.filter(x => x.ok).length, miss = L.filter(x => !x.ok), more = Math.min(S.due, 5);
+    const L = rq ? rq.log : [], ok = L.filter(x => x.ok).length, miss = L.filter(x => !x.ok), more = Math.min(S.total, 5);
     return `<h1>${L.length ? 'Review done' : 'Nothing to review right now'}</h1>
     ${L.length ? `<p><span class="big">${ok} of ${L.length}</span> right the first time.</p>` : '<p class="muted">Questions you miss in cards, cases, sprints and delegation come back here on their due day.</p>'}
     ${miss.length ? `<section class="panel" style="margin:12px 0"><h2 style="margin:0 0 6px">Back tomorrow</h2><ul class="rq-list">${miss.map(x => { const q = rqGet(x.k); return q ? `<li>${esc(q.title)} <span class="small muted">· ${esc(q.from)}</span></li>` : ''; }).join('')}</ul></section>` : ''}
@@ -757,7 +765,7 @@ function rqView() {
   const q = rqGet(cur.k), x = RQ.rec(st, cur.k);
   const head = `<div class="sprint-bar"><span class="small"><b>Review</b> · ${rq.i + 1} of ${rq.list.length}${cur.retry ? ' · Second look' : ''}</span><button type="button" class="link" data-act="rq-exit">Stop here</button></div>`;
   if (!q) return head + '<p>This question is no longer in the app.</p><button type="button" data-act="rq-next">Next</button>';
-  const eyebrow = `<p class="eyebrow">${esc(q.from)}${q.type === 'item' ? ' · ' + esc(q.title) + ' · ' + esc(tname(q.it)) : q.type === 'card' ? ' · ' + esc(q.c.system) : ''}${x && !rq.fb ? ` · ${esc(RQ_WHY[x.why])}` : ''}</p>`;
+  const eyebrow = `<p class="eyebrow">${esc(q.from)}${q.type === 'item' ? ' · ' + esc(q.title) + ' · ' + esc(tname(q.it)) : q.type === 'card' ? ' · ' + esc(q.c.system) : ''}${x && !rq.fb ? ` · ${esc(RQ_WHY[x.why])}` : !x && !cur.retry ? ' · Spaced check' : ''}</p>`;
   return head + eyebrow + (q.type === 'card' ? rqCard(cur, q) : q.type === 'item' ? rqItem(cur, q) : rqComm(cur, q));
 }
 function rqPage() {
@@ -776,6 +784,172 @@ function rqPage() {
   ${due.length ? `<h2>Due</h2>${list(due, 20)}` : ''}${later.length ? `<h2>Coming up</h2>${list(later, 20)}` : ''}
   ${!S.open ? '<section class="panel"><p class="small muted" style="margin:0">The queue is empty. Miss a question anywhere and it will show up here tomorrow.</p></section>' : ''}
   ${amb.length ? `<h2>Flagged as unclear</h2><ul class="dset">${amb.map(b => { const cs = RQ_ITEMS[b.itemId], it = cs.items.find(x => x.id === b.itemId); return `<li><span class="nd" aria-hidden="true">?</span><div><b>${esc(cs.title)}</b><br><span class="small muted">${esc(it.stem.slice(0, 120))}</span></div><button type="button" class="alt small-btn" data-file="${esc(cs.id)}">Open case</button></li>`; }).join('')}</ul>` : ''}`;
+}
+
+
+/* ---------- Readiness ladder, card frames and the Readiness Board (logic in ready.js, R45.0) ---------- */
+const RD = window.READY;
+const RD_CTX = RD ? RD.build(window.HY_V054 ? HY_V054.HY_CARDS : [], window.CASES || [], window.REGISTRY) : null;
+const RD_AREA = RD ? Object.fromEntries(RD.AREAS.map(a => [a[0], a])) : {};
+let frameUp = null;   // the best frame rise not yet shown: { k, from, to }
+const rdKeyOf = k => { const p = String(k).split(':'); return p[0] === 'card' && p[1] ? 'c:' + p[1] : p[0] === 'item' && p[1] ? 'i:' + p[1] : null; };
+function rdNote(s, k, ok, unaided) {
+  if (!RD || !k || !RD_CTX.area[k]) return s;
+  const r = RD.note(s, k, { ok: !!ok, unaided: !!unaided }, E.today(s), RD_CTX);
+  r.ups.forEach(u => { if (!frameUp || u.to > frameUp.to || (u.to === frameUp.to && u.k === k)) frameUp = u; });
+  return r.st;
+}
+function rdBoot() {
+  if (!RD) return;
+  const ui = window.HY_V054 ? HY_V054.loadUi() : {}, best = {}, items = {};
+  Object.keys(st.files || {}).forEach(id => { const f = st.files[id]; if (f && f.closed) best[id] = f.best; });
+  (window.CASES || []).forEach(cs => { items[cs.id] = (cs.items || []).map(x => x.id); });
+  const s = RD.seed(st, E.today(st), { hyStats: ui.arcadeStats || {}, hyGlances: ui.glances || {}, closedBest: best, caseItems: items });
+  if (JSON.stringify(s.ready) !== JSON.stringify(st.ready)) { st = s; if (ls) E.save(ls, st); }
+}
+const rdStep = k => RD ? RD.step(st, k, RD_CTX) : 0;
+function rdCounts(keys) { return RD ? RD.counts(st, keys || RD_CTX.keys, RD_CTX) : [0, 0, 0, 0, 0]; }
+function rdName(k) {
+  if (k.charAt(0) === 'c') { const c = window.HY_V054 && HY_V054.HY_CARDS.find(x => x.id === k.slice(2)); return c ? { title: c.title, from: c.system, card: true } : { title: k.slice(2), from: 'Card', card: true }; }
+  const cs = RQ_ITEMS[k.slice(2)], it = cs && cs.items.find(x => x.id === k.slice(2));
+  return { title: it ? it.stem : k.slice(2), from: cs ? 'Case question · ' + cs.title : 'Case question', card: false };
+}
+// Open misses stay with the Recall Queue; spaced checks never double them up.
+function rdSkip() {
+  const m = (st.recall && st.recall.items) || {}, open = {};
+  Object.keys(m).forEach(k => { if (!m[k].done) { const r = rdKeyOf(k); if (r) open[r] = 1; } });
+  return k => !!open[k] || !RD_CTX.area[k];
+}
+// A spaced check asks a card round the learner has already met, rotating through them.
+function rdAsk(k) {
+  if (k.charAt(0) === 'i') return 'item:' + k.slice(2);
+  const cid = k.slice(2), x = RD.rec(st, k), ui = window.HY_V054 ? HY_V054.loadUi() : {}, g = Math.max(1, Math.min(5, (ui.glances || {})[cid] || 1));
+  return 'card:' + cid + ':' + ((x ? x.n : 0) % g);
+}
+function rvChecks() { if (!RD || !RQ) return []; return RD.checks(st, E.today(st), RD_CTX, rdSkip()).map(c => ({ k: rdAsk(c.k), c })).filter(x => rqElig(x.k)); }
+function rvSum() {
+  const S = rqSum(); if (!RD) return Object.assign({ checks: 0, total: S.due }, S);
+  const n = rvChecks().length, left = RQ.left(st, E.today(st));
+  return Object.assign({}, S, { checks: n, total: S.due + n, now: Math.min(S.due + n, left) });
+}
+// Misses first, then spaced checks, then same-day second looks.
+function rvList(max) {
+  const t = E.today(st), n = max == null ? RQ.left(st, t) : max, list = RQ.session(st, t, rqElig, rqGroup, max);
+  const fresh = list.filter(x => !x.retry), again = list.filter(x => x.retry);
+  if (RD && fresh.length < n) { const have = new Set(list.map(x => x.k)); rvChecks().filter(x => !have.has(x.k)).slice(0, n - fresh.length).forEach(x => { have.add(x.k); fresh.push({ k: x.k, retry: false, check: true }); }); }
+  return fresh.concat(again);
+}
+const rdPct = (a, b) => b ? Math.round(100 * a / b) : 0;
+function rdChip(s, extra) { return `<span class="rd-chip rd-c${s}">${esc(RD.FRAMES[s])} · ${esc(RD.STEPS[s])}${extra ? ' · ' + esc(extra) : ''}</span>`; }
+function rdDay(d) { const [y, m, x] = d.split('-').map(Number); return new Date(y, m - 1, x).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
+function rdNextLine(k) {
+  const nx = RD.next(st, k, RD_CTX), t = E.today(st);
+  if (!nx.on) return nx.text;
+  return nx.on <= t ? nx.text.replace('on or after this day', 'today') : nx.text.replace('on or after this day', 'on or after ' + rdDay(nx.on));
+}
+function rdSegs(c, tone) {
+  const tot = c.reduce((a, b) => a + b, 0) || 1;
+  return [4, 3, 2, 1].map(s => c[s] ? `<span class="rd-seg rd-s${s}${tone ? ' ' + tone : ''}" style="width:${(100 * c[s] / tot).toFixed(1)}%"></span>` : '').join('');
+}
+function rdHeroBar() {
+  if (!RD) return '';
+  const c = rdCounts(), w = RD.week(st, E.today(st)), tot = RD_CTX.keys.length, up = w.r + w.h;
+  return `<a href="#ready" class="rd-hbar" data-nav="ready" aria-label="Readiness Board: ${c[4]} Holo, ${c[3]} Rare, ${c[2]} Uncommon, ${c[1]} Common, ${c[0]} new, of ${tot}">
+    <span class="rd-hbar-top"><b>Holo ${c[4]} · Rare ${c[3]}</b>${up ? `<span class="rd-up">+${up} this week</span>` : ''}</span>
+    <span class="rd-bar rd-bar-hero" aria-hidden="true">${rdSegs(c, 'on-dark')}</span>
+    <span class="rd-hbar-foot"><span>of ${tot} cards and questions</span><span>Readiness Board ›</span></span></a>`;
+}
+function rdTodayBar(S) {
+  if (!RQ) return '';
+  const cap = S.cap, done = S.doneToday, on = Math.min(done, cap);
+  return `<div class="rd-today"><div class="rd-ticks" role="img" aria-label="Today: ${on} of ${cap} reviews done">${Array.from({ length: cap }, (_, i) => `<span${i < on ? ' class="on"' : ''}></span>`).join('')}</div>
+    <p class="rd-today-t">Today ${on} of ${cap}${done > cap ? ` · ${done - cap} extra` : ''} · stopping early is fine</p></div>`;
+}
+// The Today card shows its frame and what moves it up next.
+function rdTodayCard(html) {
+  if (!RD || !html || !window.HY_V054) return html;
+  const k = 'c:' + HY_V054.loadUi().pinnedCardId, s = rdStep(k);
+  return html.replace('<div class="hy-sticky-card">', `<div class="hy-sticky-card rd-card rd-f${s}">`)
+    .replace('<div class="hy-gdots">', `<p class="rd-cardnext">${rdChip(s)} <span>${esc(rdNextLine(k))}</span></p><div class="hy-gdots">`);
+}
+const RD_RULES = ['Seen once', 'Right with no hint', 'Right with no hint again, 7+ days later', 'Right with no hint 21+ days later, and a linked case question right'];
+function rdFrameRules() {
+  return `<div class="rd-frames">${[1, 2, 3, 4].map(s => `<div class="rd-mini rd-f${s}"><b>${RD.FRAMES[s]}</b><span class="rd-mini-step">${RD.STEPS[s]}</span><span>${RD_RULES[s - 1]}</span></div>`).join('')}</div>`;
+}
+function rdBeds() {
+  const by = {}; RD.AREAS.forEach(a => by[a[0]] = []); RD_CTX.keys.forEach(k => by[RD_CTX.area[k]].push(k));
+  return RD.AREAS.map(a => { const L = by[a[0]], c = rdCounts(L), held = c[3] + c[4]; return { a, keys: L, c, held, lamp: RD.lamp(held, L.length) }; });
+}
+function rdDimmest(beds) { return beds.slice().sort((x, y) => x.lamp.pct - y.lamp.pct || y.a[3] - x.a[3])[0]; }
+const RD_BED = '<svg width="34" height="22" viewBox="0 0 34 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3v17M2 14h30v6M2 10h9a3 3 0 0 1 3 3v1M14 9h14a4 4 0 0 1 4 4v1"/></svg>';
+const RD_CJ = ['Recognize cues', 'Analyze cues', 'Prioritize hypotheses', 'Generate solutions', 'Take action', 'Evaluate outcomes'];
+function rdJudgement() {
+  const rows = RD_CJ.map(name => ({ name, n: 0, held: 0 }));
+  Object.keys(RQ_ITEMS).forEach(id => { const it = RQ_ITEMS[id].items.find(x => x.id === id), r = it && rows.find(x => x.name === it.cjmm), k = 'i:' + id; if (!r || !RD.rec(st, k)) return; r.n++; if (rdStep(k) >= 3) r.held++; });
+  const ready = rows.filter(r => r.n >= 3);
+  if (!ready.length) return `<section class="panel rd-panel"><h2>Judgement steps</h2><p class="small muted" style="margin:0">Answer a few case questions and this shows which clinical judgement step holds up best after a gap.</p></section>`;
+  rows.forEach(r => r.pct = r.n >= 3 ? rdPct(r.held, r.n) : null);
+  const weak = ready.slice().sort((a, b) => a.pct - b.pct)[0], C = 2 * Math.PI * 52, seg = C / 6, g = 3;
+  const ring = rows.map((r, i) => `<circle cx="64" cy="64" r="52" fill="none" class="rd-ring-seg" stroke-opacity="${r.pct == null ? 0.12 : (0.25 + 0.7 * r.pct / 100).toFixed(2)}" stroke-width="14" stroke-dasharray="${(seg - g).toFixed(1)} ${(C - seg + g).toFixed(1)}" stroke-dashoffset="${(-seg * i).toFixed(1)}" transform="rotate(-90 64 64)"/>`).join('');
+  return `<section class="panel rd-panel"><h2>Judgement steps</h2><div class="rd-jrow">
+    <svg class="rd-ring" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Six clinical judgement steps; weakest is ${esc(weak.name)} at ${weak.pct}%"><circle cx="64" cy="64" r="52" fill="none" class="rd-ring-bg" stroke-width="14"/>${ring}<text x="64" y="60" text-anchor="middle" class="rd-ring-t1">Weakest</text><text x="64" y="76" text-anchor="middle" class="rd-ring-t2">${esc(weak.name.split(' ')[0])}</text></svg>
+    <div class="rd-jlist">${rows.map((r, i) => `<div class="${r === weak ? 'weak' : ''}"><span>${i + 1}. ${esc(r.name)}</span><span>${r.pct == null ? '–' : r.pct + '%'}</span></div>`).join('')}</div></div>
+    <p class="small muted" style="margin:8px 0 0">Of the case questions you have answered, the share now Rare or Holo, by judgement step. A dash means fewer than 3 answered.</p></section>`;
+}
+function readyView() {
+  if (!RD) return '<h1>Readiness Board</h1><p class="muted">Readiness Board unavailable.</p>';
+  const c = rdCounts(), tot = RD_CTX.keys.length, w = RD.week(st, E.today(st)), beds = rdBeds(), dim = rdDimmest(beds), lo = Math.min(...beds.map(b => b.lamp.pct)), hi = Math.max(...beds.map(b => b.lamp.pct));
+  const leg = [[4, w.h], [3, w.r], [2, 0], [1, 0], [0, 0]].map(([s, d]) => `<span class="rd-leg"><span class="rd-sw rd-s${s}"></span>${s ? RD.FRAMES[s] : 'New'} ${c[s]}${d ? ` <b class="rd-up2">+${d}</b>` : ''}</span>`).join('');
+  const bedHtml = beds.map(b => {
+    const op = hi > lo ? 0.18 + 0.78 * (b.lamp.pct - lo) / (hi - lo) : b.lamp.pct ? 0.6 : 0.18, isDim = b === dim && b.keys.length;
+    return `<div class="rd-bed${isDim ? ' dim' : ''}"><div class="rd-bed-top">${RD_BED}<span class="rd-lamp" style="opacity:${op.toFixed(2)}" role="img" aria-label="Lamp ${b.lamp.pct}% lit"></span></div>
+      <div class="rd-bed-name">${esc(b.a[1])}</div>
+      <div class="rd-bed-pct"><span>${b.lamp.pct}%</span><span class="small muted">Rare or Holo</span></div>
+      <div class="rd-bed-bar"><i style="width:${b.lamp.pct}%"></i></div>
+      <div class="rd-bed-need">${b.lamp.need ? `${b.lamp.need} more Rare to brighten` : 'Lamp fully lit'}</div>
+      <div class="small muted rd-bed-meta">${b.a[2]}–${b.a[3]}% of exam · ${b.keys.length} items${isDim ? ' · dimmest' : ''}</div></div>`;
+  }).join('');
+  return `<h1>Readiness Board</h1>
+  <p class="muted" style="margin-top:0">What you still know after a gap, by exam area. Every card and case question carries a frame that only moves up when you answer without help.</p>
+  <section class="panel rd-panel"><div class="rd-total"><b>${c[3] + c[4]} of ${tot} cards and questions are Rare or Holo</b></div>
+    <div class="rd-bar" role="img" aria-label="${c[4]} Holo, ${c[3]} Rare, ${c[2]} Uncommon, ${c[1]} Common, ${c[0]} new">${rdSegs(c)}</div>
+    <div class="rd-legend">${leg}</div>${w.d ? `<p class="small muted" style="margin:6px 0 0">${w.d} slipped back this week after a miss. They keep at least Uncommon and their clock restarts.</p>` : ''}</section>
+  <h2 class="rd-h2">Card frames</h2><p class="small muted rd-sub">Earned by answering, never drawn by chance. Only answers without a hint move a frame up; hints still help, that answer just doesn’t count toward it.</p>${rdFrameRules()}
+  <h2 class="rd-h2">The ward</h2><p class="small muted rd-sub">8 beds, one per exam area, biggest exam share first. A lamp brightens as more of its cards and questions reach Rare.</p>
+  <div class="rd-beds">${bedHtml}</div>
+  <div class="row" style="margin:14px 0"><button type="button" data-act="rd-bed" data-a="${esc(dim.a[0])}">Review 5 from the dimmest bed</button></div>
+  ${rdJudgement()}
+  <p class="small muted">An item is one high-yield card or one case question. Which exam area each of the 210 cards belongs to, and which case questions count as its topic, is a draft mapping for review, like the rest of this Study Preview.</p>`;
+}
+// Five from one bed: due misses, then spaced checks, then Seen, then new.
+function rdBedStart(code, n) {
+  const t = E.today(st), inBed = k => { const r = rdKeyOf(k); return r && RD_CTX.area[r] === code; }, out = [], have = new Set();
+  const take = k => { if (out.length < n && k && rqElig(k) && !have.has(k)) { have.add(k); out.push({ k, retry: false }); } };
+  RQ.due(st, t, rqElig).filter(inBed).forEach(take);
+  rvChecks().filter(x => inBed(x.k)).forEach(x => take(x.k));
+  const keys = RD_CTX.keys.filter(k => RD_CTX.area[k] === code), fresh = k => { const x = RD.rec(st, k); return !x || x.l !== t; };
+  keys.filter(k => rdStep(k) === 1 && fresh(k)).forEach(k => take(rdAsk(k)));
+  keys.filter(k => rdStep(k) === 0).sort((a, b) => (hsh(t + a) % 9973) - (hsh(t + b) % 9973) || (a < b ? -1 : 1)).forEach(k => take(rdAsk(k)));
+  if (!out.length) { const nt = document.getElementById('note'); if (nt) nt.textContent = 'Everything in this bed was answered today. Come back tomorrow.'; return; }
+  rq = { list: RQ.spread(out.map(x => x.k), rqGroup).map(k => ({ k, retry: false })), i: 0, log: [] }; rqFresh(); view = 'rq'; render(true); window.scrollTo(0, 0);
+}
+function frameSheet() {
+  const u = frameUp, k = u.k, x = RD.rec(st, k), nm = rdName(k), bed = rdBeds().find(b => b.a[0] === RD_CTX.area[k]);
+  const days = x && x.ok.length ? Math.max(0, Math.round((Date.parse(x.ok[x.ok.length - 1]) - Date.parse(x.ok[0])) / 86400000)) : 0;
+  const head = u.to === 4 ? 'Locked in: you still knew it three weeks on.' : 'You still knew it after a week. That counts as Held.';
+  const track = [1, 2, 3, 4].map(s => `<div class="rd-tk${s < u.to ? ' done' : s === u.to ? ' now' : ''}"><span class="rd-dot rd-s${s}"></span><span><b>${RD.FRAMES[s]}</b><br>${RD.STEPS[s]}</span></div>`).join('');
+  const before = bed ? RD.lamp(bed.held - (u.from < 3 ? 1 : 0), bed.keys.length).pct : 0;
+  return `<div class="rd-sheet" role="dialog" aria-modal="true" aria-labelledby="fuh"><div class="rd-sheet-in">
+    <p class="rd-eyebrow">Frame up</p><h2 id="fuh" tabindex="-1">${esc(RD.FRAMES[u.from])} → ${esc(RD.FRAMES[u.to])}</h2><p class="small" style="margin:0 0 12px">${head}</p>
+    <div class="rd-fcard rd-f${u.to}"><div class="rd-fcard-top"><span class="rd-eyebrow2">${esc(nm.from)}</span>${rdChip(u.to)}</div>
+      <p class="rd-fcard-title">${esc(nm.title.length > 140 ? nm.title.slice(0, 137) + '…' : nm.title)}</p>
+      <p class="small" style="margin:0">Right with no hint, ${days} day${days === 1 ? '' : 's'} after you first got it right without help.</p>
+      ${x && x.ok.length ? `<p class="rd-dates">${x.ok.slice(0, 1).concat(x.ok.length > 2 ? [x.ok[x.ok.length - 2]] : [], x.ok.length > 1 ? [x.ok[x.ok.length - 1]] : []).map(d => `<span>Right ${esc(rdDay(d))}</span>`).join('')}</p>` : ''}</div>
+    <div class="rd-track">${track}</div>
+    <p class="small" style="margin:10px 0">${esc(rdNextLine(k))}</p>
+    ${bed ? `<p class="small rd-bedline"><span class="rd-lamp sm" aria-hidden="true"></span><span><b>${esc(bed.a[1])}</b> ${u.from < 3 ? `${before}% → ${bed.lamp.pct}% Rare or Holo${bed.lamp.need ? ` · ${bed.lamp.need} more to brighten the lamp` : ''}` : `now ${bed.c[4]} Holo of ${bed.keys.length}`}</span></p>` : ''}
+    <div class="row" style="gap:10px;margin-top:12px"><button type="button" data-act="fu-close">Keep going</button><button type="button" class="alt" data-act="fu-board">Readiness Board</button></div>
+  </div></div>`;
 }
 
 /* ---------- Exam Hub, Focus Sprints & 2026 Blueprint ---------- */
@@ -1434,7 +1608,7 @@ function charting(sh){
 
 /* ---------- Event Listeners ---------- */
 app.addEventListener('click', e => {
-  if (window.HY_V054) { const hr = HY_V054.handleAction(e.target, undefined, undefined, m => { const nt = document.getElementById('note'); if (nt) nt.textContent = m; }); if (hr && hr.missed && RQ) { st = RQ.miss(st, hr.missed, E.today(st), 'wrong'); if (ls && !E.save(ls, st)) hr.msg = 'Progress could not be saved on this browser.'; } if (hr && hr.msg) { const nt = document.getElementById('note'); if (nt) nt.textContent = hr.msg; } if (hr && hr.rerender) render(false); if (hr && hr.handled) return; }
+  if (window.HY_V054) { const hr = HY_V054.handleAction(e.target, undefined, undefined, m => { const nt = document.getElementById('note'); if (nt) nt.textContent = m; }); if (hr && (hr.missed || hr.answered)) { if (hr.missed && RQ) st = RQ.miss(st, hr.missed, E.today(st), 'wrong'); if (hr.answered) st = rdNote(st, 'c:' + hr.answered.cid, hr.answered.ok, hr.answered.unaided); if (ls && !E.save(ls, st)) hr.msg = 'Progress could not be saved on this browser.'; } if (hr && hr.msg) { const nt = document.getElementById('note'); if (nt) nt.textContent = hr.msg; } if (hr && hr.rerender) render(false); if (hr && hr.handled) return; }
   {
     const rb = e.target.closest('[data-act^="rp-"]');
     if (rb) {
@@ -1453,7 +1627,9 @@ app.addEventListener('click', e => {
       if (a === 'rp-clear') { const n = JSON.parse(JSON.stringify(st)); n.reports = []; set(n, false); render(false); return; }
     }
   }
-  const nav = e.target.closest('[data-nav]'); if (nav) { view = nav.dataset.nav; render(true); window.scrollTo(0, 0); return; }
+  const fu = e.target.closest('[data-act="fu-close"],[data-act="fu-board"]'); if (fu) { frameUp = null; if (fu.dataset.act === 'fu-board') { view = 'ready'; render(true); window.scrollTo(0, 0); } else render(false); return; }
+  const rb2 = e.target.closest('[data-act="rd-bed"]'); if (rb2 && RD && RQ) { rdBedStart(rb2.dataset.a, 5); return; }
+  const nav = e.target.closest('[data-nav]'); if (nav) { if (nav.tagName === 'A') e.preventDefault(); view = nav.dataset.nav; render(true); window.scrollTo(0, 0); return; }
   const go = e.target.closest('[data-go]'); if (go) { const map = { files: 'files', hy: 'hyfeed', exam: 'exam', map: 'blueprint', today: 'today' }; view = map[go.dataset.go] || 'today'; render(true); return; }
   const bk = e.target.closest('[data-bank]'); if (bk && !bk.disabled) { if (bk.dataset.used) return; held = held === +bk.dataset.bank ? null : +bk.dataset.bank; app.querySelectorAll('[data-bank]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.bank === held)); return; }
   const sl = e.target.closest('[data-slot]'); if (sl && !sl.disabled) {

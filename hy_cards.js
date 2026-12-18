@@ -23260,7 +23260,7 @@
         ui.arcadeSolvedKey = key;
         ui.arcadeFeedback = { ok: true, pick: parsedPick };
         saveUi(storage, ui);
-        return { handled: true, rerender: true, msg: 'Correct! Tap Next Glance to lock it in.' };
+        return { handled: true, rerender: true, answered: { cid: card.id, round: cur, ok: true, unaided: !alreadyMissed && !wasAssisted }, msg: 'Correct! Tap Next Glance to lock it in.' };
       } else {
         if (!alreadyMissed) stC.missedRounds.push(cur);
         ui.arcadeStats[card.id] = stC;
@@ -23268,7 +23268,7 @@
         ui.arcadeSolvedKey = null;
         ui.arcadeFeedback = { ok: false, pick: parsedPick };
         saveUi(storage, ui);
-        return { handled: true, rerender: true, missed: 'card:' + card.id + ':' + cur, msg: 'Check the hint and try again. This round comes back tomorrow.' };
+        return { handled: true, rerender: true, missed: 'card:' + card.id + ':' + cur, answered: { cid: card.id, round: cur, ok: false, unaided: true }, msg: 'Check the hint and try again. This round comes back tomorrow.' };
       }
     }
     if ((el = target.closest('[data-hy-next]'))) {
@@ -23520,7 +23520,7 @@
   }
 
   var api = {
-    VERSION: '0.54-R44.4',
+    VERSION: '0.54-R45.0',
     lensRows: lensRows,
     lensText: lensText,
     encounterOrder: encounterOrder,
