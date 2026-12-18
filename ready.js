@@ -1,4 +1,4 @@
-/* Readiness ladder (v0.54-R45.0). Pure logic, no DOM. Saved inside main progress as st.ready.
+/* Readiness ladder (v0.54-R45.0; night chest and Weekly Shift Report data R45.1). Pure logic, no DOM. Saved inside main progress as st.ready.
    Every high-yield card and every case question sits on a five-step ladder, shown as a card frame:
      New → Common (Seen) → Uncommon (Learned) → Rare (Held) → Holo (Locked in)
    Rules:
@@ -15,7 +15,11 @@
   'use strict';
   var FRAMES = ['New', 'Common', 'Uncommon', 'Rare', 'Holo'];
   var STEPS = ['New', 'Seen', 'Learned', 'Held', 'Locked in'];
-  var HELD = 7, LOCKED = 21, OK_MAX = 7, LOG_MAX = 120;
+  var HELD = 7, LOCKED = 21, OK_MAX = 7, LOG_MAX = 120, SNAP_MAX = 10, LIST_MAX = 20;
+  // Per-day log: r/h rises to Rare/Holo, l rises to Uncommon, d drops after a miss, u unaided right answers, a answers,
+  // s1/s1r answers marked sure (and right), s0/s0r marked not sure (and right); sw sure-but-wrong keys; dk drops [key, from, to].
+  var LOG_N = ['r', 'h', 'd', 'l', 'u', 'a', 's1', 's1r', 's0', 's0r'];
+  function blank() { var e = {}; LOG_N.forEach(function (f) { e[f] = 0; }); e.sw = []; e.dk = []; return e; }
   var KEY = /^(c:HY-[A-Z]{2}-\d{2}|i:[A-Za-z0-9_-]{1,40})$/;
   var DAY = /^\d{4}-\d\d-\d\d$/;
 
@@ -26,7 +30,7 @@
     ['CN-RRP', 'Reduction of Risk Potential', 9, 15], ['CN-HPM', 'Health Promotion and Maintenance', 6, 12],
     ['CN-PSY', 'Psychosocial Integrity', 6, 12], ['CN-BCC', 'Basic Care and Comfort', 6, 12]
   ];
-  var AREA_OF_NAME = {}; AREAS.forEach(function (a) { AREA_OF_NAME[a[1]] = a[0]; });
+  var AREA_OF_NAME = {}, AREA_OF_CODE = {}; AREAS.forEach(function (a) { AREA_OF_NAME[a[1]] = a[0]; AREA_OF_CODE[a[0]] = a; });
   // Card system text → client-need area. First match wins. Draft metadata.
   var CARD_AREA = [
     [/^Pharmacology/, 'CN-PPT'], [/^Management of Care/, 'CN-MOC'], [/^Infection Control/, 'CN-SIPC'], [/^Psychiatric/, 'CN-PSY'],
@@ -54,7 +58,7 @@
 
   // Saved data is repaired, never rejected: one bad record must not cost the rest.
   function clean(r) {
-    var out = { v: 1, items: {}, log: {}, seeded: '' };
+    var out = { v: 1, items: {}, log: {}, seeded: '', chest: { o: '' }, snaps: {}, focus: null, rep: '' };
     if (!isRec(r)) return out;
     if (realDay(r.seeded)) out.seeded = r.seeded;
     if (isRec(r.items)) Object.keys(r.items).forEach(function (k) {
@@ -65,8 +69,21 @@
         m: realDay(x.m) ? x.m : '', r: realDay(x.r) ? x.r : (ok.length ? ok[ok.length - 1] : ''), hi: int(x.hi, 0, 4, 0) };
     });
     if (isRec(r.log)) Object.keys(r.log).filter(realDay).sort().slice(-LOG_MAX).forEach(function (d) {
-      var h = r.log[d]; if (isRec(h)) out.log[d] = { r: int(h.r, 0, 9999, 0), h: int(h.h, 0, 9999, 0), d: int(h.d, 0, 9999, 0) };
+      var h = r.log[d]; if (!isRec(h)) return;
+      var e = blank(); LOG_N.forEach(function (f) { e[f] = int(h[f], 0, 99999, 0); });
+      e.sw = Array.isArray(h.sw) ? h.sw.filter(function (k, i, a) { return typeof k === 'string' && KEY.test(k) && a.indexOf(k) === i; }).slice(0, LIST_MAX) : [];
+      e.dk = Array.isArray(h.dk) ? h.dk.filter(function (x) { return Array.isArray(x) && typeof x[0] === 'string' && KEY.test(x[0]) && int(x[1], 0, 4, -1) >= 0 && int(x[2], 0, 4, -1) >= 0; }).slice(0, LIST_MAX).map(function (x) { return [x[0], x[1], x[2]]; }) : [];
+      out.log[d] = e;
     });
+    if (isRec(r.chest) && realDay(r.chest.o)) out.chest.o = r.chest.o;
+    if (isRec(r.snaps)) Object.keys(r.snaps).filter(realDay).sort().slice(-SNAP_MAX).forEach(function (w) {
+      var x = r.snaps[w]; if (!isRec(x)) return;
+      var j = Array.isArray(x.j) && x.j.length === 6 ? x.j.map(function (v) { return v === null ? null : int(v, 0, 100, null); }) : [null, null, null, null, null, null];
+      var b = {}; if (isRec(x.b)) AREAS.forEach(function (a) { var v = int(x.b[a[0]], 0, 100, -1); if (v >= 0) b[a[0]] = v; });
+      out.snaps[w] = { j: j, b: b };
+    });
+    if (isRec(r.focus) && AREA_OF_CODE[r.focus.a] && realDay(r.focus.w)) out.focus = { a: r.focus.a, w: r.focus.w };
+    if (realDay(r.rep)) out.rep = r.rep;
     return out;
   }
   function ensure(st) { var s = clone(st || {}); s.ready = clean(s.ready); return s; }
@@ -102,7 +119,7 @@
     return { step: 4, text: 'Locked in. A miss would restart the clock.', on: '' };
   }
 
-  function logDay(s, today) { var L = s.ready.log; return L[today] = L[today] || { r: 0, h: 0, d: 0 }; }
+  function logDay(s, today) { var L = s.ready.log; return L[today] = L[today] || blank(); }
   function trimLog(s) { var L = s.ready.log, ks = Object.keys(L).sort(); while (ks.length > LOG_MAX) delete L[ks.shift()]; }
 
   // One answer. res = { ok, unaided }. Returns { st, ups: [{k, from, to}], downs: [{k, from, to}] }.
@@ -119,12 +136,19 @@
     } else if (res && !res.ok) {
       x.ok = []; x.m = today;
     }
-    var ups = [], downs = [];
+    var ups = [], downs = [], D = logDay(s, today);
+    D.a++;
+    if (res && res.ok && res.unaided) D.u++;
+    if (res && typeof res.sure === 'boolean') {
+      if (res.sure) { D.s1++; if (res.ok) D.s1r++; else if (D.sw.indexOf(k) < 0 && D.sw.length < LIST_MAX) D.sw.push(k); }
+      else { D.s0++; if (res.ok) D.s0r++; }
+    }
     Object.keys(before).forEach(function (q) {
       var a = before[q], b = step(s, q, ctx), y = s.ready.items[q];
       if (y && b > y.hi) y.hi = b;
-      if (b > a && b >= 3) { ups.push({ k: q, from: a, to: b }); var L = logDay(s, today); if (b === 3) L.r++; else L.h++; }
-      if (b < a && a >= 3) { downs.push({ k: q, from: a, to: b }); logDay(s, today).d++; }
+      if (b > a && b >= 3) { ups.push({ k: q, from: a, to: b }); if (b === 3) D.r++; else D.h++; }
+      if (b > a && b === 2) D.l++;
+      if (b < a && a >= 3) { downs.push({ k: q, from: a, to: b }); D.d++; if (D.dk.length < LIST_MAX) D.dk.push([q, a, b]); }
     });
     trimLog(s);
     return { st: s, ups: ups, downs: downs };
@@ -163,6 +187,31 @@
     for (var i = 0; i < 7; i++) { var h = L[add(today, -i)]; if (h) { o.r += h.r; o.h += h.h; o.d += h.d; } }
     return o;
   }
+  // Weeks run Monday to Sunday on the app's clock.
+  function weekStart(d) { var w = new Date(num(d) * 86400000).getUTCDay(); return add(d, -((w + 6) % 7)); }
+  // Night chest: one lamp per answer right without help, on every day since it was last opened, not counting today.
+  // Nothing expires and nothing speeds it up; opening it only starts reviews that are already due.
+  function lamps(st, today) {
+    var R = st && st.ready, L = (R && R.log) || {}, from = R && R.chest && R.chest.o ? R.chest.o : '', n = 0, days = 0;
+    Object.keys(L).forEach(function (d) { if (d < today && (!from || d > from) && L[d].u) { n += L[d].u; days++; } });
+    return { n: n, days: days, since: from };
+  }
+  function openChest(st, today) { var s = ensure(st); s.ready.chest.o = today; return s; }
+  // Totals for the days from a to b inclusive.
+  function span(st, a, b) {
+    var L = (st && st.ready && st.ready.log) || {}, o = blank(), days = [];
+    Object.keys(L).sort().forEach(function (d) {
+      if (d < a || d > b) return; var e = L[d];
+      LOG_N.forEach(function (f) { o[f] += e[f] || 0; });
+      (e.sw || []).forEach(function (k) { if (o.sw.indexOf(k) < 0) o.sw.push(k); });
+      (e.dk || []).forEach(function (x) { o.dk.push(x); });
+      if (e.a) days.push(d);
+    });
+    o.days = days; return o;
+  }
+  function setSnap(st, week, snap) { var s = ensure(st); s.ready.snaps[week] = snap; var ks = Object.keys(s.ready.snaps).sort(); while (ks.length > SNAP_MAX) delete s.ready.snaps[ks.shift()]; return s; }
+  function setFocus(st, area, week) { var s = ensure(st); s.ready.focus = area && AREA_OF_CODE[area] ? { a: area, w: week } : null; return s; }
+  function focusArea(st, today) { var f = st && st.ready && st.ready.focus; return f && f.w === weekStart(today) ? f.a : null; }
   function upsToday(st, today) { var h = st && st.ready && st.ready.log && st.ready.log[today]; return h ? h.r + h.h : 0; }
 
   // Lamp: one level per tenth of the area at Rare or Holo.
@@ -223,6 +272,6 @@
   }
 
   var api = { FRAMES: FRAMES, STEPS: STEPS, HELD: HELD, LOCKED: LOCKED, AREAS: AREAS, CARD_BRANCH: CARD_BRANCH, clean: clean, ensure: ensure, rec: rec,
-    step: step, next: next, note: note, checks: checks, counts: counts, week: week, upsToday: upsToday, lamp: lamp, cardArea: cardArea, build: build, seed: seed, add: add };
+    step: step, next: next, note: note, weekStart: weekStart, lamps: lamps, openChest: openChest, span: span, setSnap: setSnap, setFocus: setFocus, focusArea: focusArea, checks: checks, counts: counts, week: week, upsToday: upsToday, lamp: lamp, cardArea: cardArea, build: build, seed: seed, add: add };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.READY = api;
 })(this);

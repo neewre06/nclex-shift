@@ -315,21 +315,22 @@ const NAV_ICONS = {
   comm: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2.5"/><path d="M9 2.5h6v3H9zM8 11h8M8 15h5"/></svg>',
   exam: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>',
   more: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+  hooks: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v9a4 4 0 0 1-8 0v-1"/><path d="M14 3h3"/><path d="M6 11l-2 2"/></svg>',
   space: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21h6M12 17v4M7 9a5 5 0 0 1 10 0c0 3-2 4-2 8H9c0-4-2-5-2-8z"/></svg>',
   settings: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>',
   blueprint: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6z"/><path d="M9 3v15M15 6v15"/></svg>'
 };
 const NAVSUB = {
   recall: [['hyfeed','V2 Visual Cards'], ['recall','Pearls'], ['wall','Memory Wall'], ['blindspots','Recall Queue'], ['binder','Binder']],
-  ward: [['ready','Readiness Board'], ['files','Case Files (' + (window.CASES ? window.CASES.length : 50) + ')'], ['skills','Skill Trees'], ['comm','Station Board']],
+  ward: [['ready','Readiness Board'], ['week','Shift Report'], ['files','Case Files (' + (window.CASES ? window.CASES.length : 50) + ')'], ['skills','Skill Trees'], ['comm','Station Board']],
   exam: [['exam','Focus Sprints'], ['blueprint','2026 Blueprint']],
-  more: [['more','Plan'], ['space','Study Space'], ['settings','Backup & Settings']]
+  more: [['more','Plan'], ['space','Study Space'], ['hooks','My hooks'], ['settings','Backup & Settings']]
 };
 function subnav() {
   const g = ['hyfeed','recall','pearlbook','pearls','wall','blindspots','binder'].includes(view) ? 'recall'
-    : ['ready','files','skills','comm'].includes(view) ? 'ward'
+    : ['ready','week','files','skills','comm'].includes(view) ? 'ward'
     : ['exam','sprint','blueprint','trial'].includes(view) ? 'exam'
-    : ['more','space','settings'].includes(view) ? 'more' : null;
+    : ['more','space','hooks','settings'].includes(view) ? 'more' : null;
   if (!g || view === 'pearls' || view === 'sprint') return '';
   const active = view === 'pearlbook' ? 'recall' : view;
   return `<nav class="subnav" aria-label="Section">${NAVSUB[g].map(x => `<button type="button" class="${active === x[0] ? 'on' : 'alt'}" data-nav="${x[0]}" aria-current="${active === x[0] ? 'page' : 'false'}">${NAV_ICONS[x[0]] || ''}${x[1]}</button>`).join('')}</nav>`;
@@ -346,9 +347,9 @@ function render(focus) {
   if (view !== 'sprint' && sprintRun && sprintRun.done) { sprintRun = null; st = withSprint(st, null); if (ls) E.save(ls, st); }
   const cur = view === 'review' ? 'review'
     : ['hyfeed','recall','pearlbook','pearls','wall','blindspots','rq','binder'].includes(view) ? 'hyfeed'
-    : ['ready','files','file','skills','comm'].includes(view) ? 'files'
+    : ['ready','week','files','file','skills','comm'].includes(view) ? 'files'
     : ['exam','sprint','blueprint','trial'].includes(view) ? 'exam'
-    : ['more','space','settings'].includes(view) ? 'more'
+    : ['more','space','hooks','settings'].includes(view) ? 'more'
     : 'today';
   document.querySelectorAll('header [data-nav]').forEach(b => {
     if (b.dataset.nav === cur) b.setAttribute('aria-current', 'page');
@@ -386,8 +387,12 @@ function render(focus) {
   else if (view === 'comm') html = commView();
   else if (view === 'skills') html = skillsView();
   else if (view === 'ready') html = readyView();
+  else if (view === 'week') html = weekView();
   else if (view === 'more') html = planView();
   else if (view === 'space') html = spaceView();
+  else if (view === 'hooks') html = hooksView();
+  else if (view === 'pocket') html = pocketView();
+  else if (view === 'hook') html = hookView();
   else if (view === 'settings') html = settingsView();
   else if (view === 'trial') html = trialView();
   else if (view === 'file' && st.play) html = fileplay();
@@ -399,6 +404,7 @@ function render(focus) {
   app.innerHTML = subnav() + html;
   if (view === 'today' && !st.shift && typeof cmTickStart === 'function') cmTickStart();
   if (rpK) app.insertAdjacentHTML('beforeend', rpSheet());
+  else if (chestOpen && RD) { app.insertAdjacentHTML('beforeend', rdChestSheet()); const ch = document.getElementById('chh'); if (ch) ch.focus({ preventScroll: true }); focus = false; }
   else if (frameUp && RD && !(view === 'sprint' && sprintRun && !sprintRun.done)) { app.insertAdjacentHTML('beforeend', frameSheet()); const fh = document.getElementById('fuh'); if (fh) fh.focus({ preventScroll: true }); focus = false; }
   if (focus) {
     const h = app.querySelector('h1');
@@ -568,7 +574,7 @@ function wardStrip() {
 }
 function today() {
   const P = dayParts(), rem = BK ? BK.reminderStatus(st, E.today(st)) : { due: false };
-  return `${builderOn() ? pilotOpenBar() : ''}${P.hero}${window.HY_V054 ? rdTodayCard(HY_V054.renderTodayCard(st)) : ''}${wardStrip()}
+  return `${builderOn() ? pilotOpenBar() : ''}${rdReportStrip()}${rdChestCard()}${P.hero}${pkStrip()}${window.HY_V054 ? hkTodayCard(rdTodayCard(HY_V054.renderTodayCard(st))) : ''}${wardStrip()}
   ${window.OFFLINE && OFFLINE.state.waiting ? `<p class="today-foot"><button type="button" class="link" data-act="app-update">A new version is ready · Update</button></p>` : ''}
   ${rem.due ? `<p class="today-foot"><button type="button" class="link" data-nav="settings">Back up your progress · ${rem.daysSince == null ? 'never backed up' : 'last backup ' + rem.daysSince + ' days ago'}</button></p>` : ''}`;
 }
@@ -653,7 +659,7 @@ const RQ_BACK = '<p class="small" style="margin:6px 0 0"><b>Added to your Recall
 let rq = null;   // the session on screen: { list, i, show, fb, log, who, trig, step, verbs, held }
 const RQ_ITEMS = {};
 (window.ORIENT || []).concat(window.CASES || []).forEach(cs => (cs.items || []).forEach(it => { RQ_ITEMS[it.id] = cs; }));
-const RQ_WHY = { sure: 'Sure, but wrong', wrong: 'Missed', partial: 'Partly right', unsure: 'Right, but not sure', who: 'Wrong person sent', trigger: 'Trigger not given', action: 'Response incomplete' };
+const RQ_WHY = { sure: 'Sure, but wrong', wrong: 'Missed', partial: 'Partly right', unsure: 'Right, but not sure', who: 'Wrong person sent', trigger: 'Trigger not given', action: 'Response incomplete', self: 'You said Not yet on its pocket note' };
 function rqGet(k) {
   const p = String(k).split(':');
   if (p[0] === 'card') { const c = window.HY_V054 && HY_V054.HY_CARDS.find(x => x.id === p[1]), g = c && c.glances[+p[2]]; return g ? { type: 'card', c, g, idx: +p[2], title: c.title, from: 'Card', group: c.id } : null; }
@@ -666,16 +672,19 @@ function rqSum() { return RQ.summary(st, E.today(st), rqElig); }
 function rqDay(d) { const t = E.today(st); if (d === RQ.add(t, 1)) return 'tomorrow'; const [y, m, x] = d.split('-').map(Number); return 'on ' + new Date(y, m - 1, x).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); }
 // Runs at start, after a restore and after a reset: repairs the saved queue, or starts one from misses already on record.
 function rqBoot() {
-  rq = null; frameUp = null;
+  rq = null; frameUp = null; chestOpen = false; repWhich = null; pkShow = false; pkMsg = ''; hkEdit = null; hkSaved = '';
   if (RQ) {
     const hy = window.HY_V054 ? HY_V054.loadUi().arcadeStats : null, s = RQ.seed(st, E.today(st), hy);
     if (JSON.stringify(s.recall) !== JSON.stringify(st.recall)) { st = s; if (ls) E.save(ls, st); }
   }
-  rdBoot();
+  rdBoot(); rdSnap();
+  // R45.2: saved pocket notes and hooks are repaired once at start; reads after that can trust them.
+  if (PK && st.pocket !== undefined) { const c = PK.clean(st.pocket); if (JSON.stringify(c) !== JSON.stringify(st.pocket)) { st = Object.assign({}, st, { pocket: c }); if (ls) E.save(ls, st); } }
+  if (view === 'pocket' || view === 'hook') view = 'today';
 }
 // Any scored case or sprint question. Help from the Strategy Lens is not a miss, and not proof of recall either.
 function rqNote(s, id, sc, sure, lens) {
-  s = rdNote(s, 'i:' + id, sc.points === sc.max, !lens);
+  s = rdNote(s, 'i:' + id, sc.points === sc.max, !lens, sure);
   if (!RQ) return s;
   const k = 'item:' + id, t = E.today(s), full = sc.points === sc.max;
   if (!full) return RQ.miss(s, k, t, sure ? 'sure' : sc.points > 0 ? 'partial' : 'wrong');
@@ -689,15 +698,18 @@ function rqStart(max) {
   const list = rvList(max);
   rq = { list, i: 0, log: [] }; rqFresh(); view = 'rq'; render(true); window.scrollTo(0, 0);
 }
-function rqFresh() { Object.assign(rq, { show: false, fb: null, who: null, trig: null, step: 0, verbs: [] }); held = null; }
+function rqFresh() { Object.assign(rq, { show: false, fb: null, who: null, trig: null, step: 0, verbs: [], hkSkip: false }); held = null; hkSaved = ''; }
 function rqCur() { return rq && rq.list[rq.i] || null; }
 function rqCommit(ok, opt) {
   const cur = rqCur(), t = E.today(st); if (!cur || rq.fb) return; opt = opt || {};
   let s = st;
+  const fid = PK ? pkFid(cur.k) : null, hint = !!(fid && PK.hinted(st, fid, t));
+  if (hint) opt.hint = true;
   if (cur.retry) s = RQ.retried(s, cur.k);
   else {
-    s = RQ.answer(s, cur.k, { ok, unsure: !!opt.unsure, why: opt.why }, t);
-    s = rdNote(s, rdKeyOf(cur.k), ok, true);
+    s = RQ.answer(s, cur.k, { ok, unsure: !!opt.unsure || (ok && hint), why: opt.why }, t);
+    s = rdNote(s, rdKeyOf(cur.k), ok, !hint, opt.sure);
+    if (fid) s = PK.answer(s, fid, ok, !hint, t);
     if (!ok) rq.list.splice(Math.min(rq.list.length, rq.i + 1 + RQ.RETRY_AFTER), 0, { k: cur.k, retry: true });
     rq.log.push({ k: cur.k, ok });
   }
@@ -708,10 +720,10 @@ function rqLine(cur) {
   if (cur.retry) return rq.fb.ok ? 'Good second look. It still comes back tomorrow, because same-day repeats don’t count.' : 'Still settling. It comes back tomorrow.';
   const x = RQ.rec(st, cur.k); if (!x) { const r = rdKeyOf(cur.k); return RD && r && RD_CTX.area[r] ? 'Spaced check. Frame: ' + RD.FRAMES[rdStep(r)] + '. ' + rdNextLine(r) : ''; }
   if (x.done) return 'Repaired: five right answers on five different days.';
-  return (rq.fb.ok ? rq.fb.unsure ? 'Right, but not sure, so it repeats this gap. ' : `Step ${x.step} of ${RQ.GAPS.length}. ` : 'You’ll see it once more today. ') + 'Comes back ' + rqDay(x.due) + '.';
+  return (rq.fb.ok ? rq.fb.hint ? 'Right with your hook open, so it counts as Seen and repeats this gap. ' : rq.fb.unsure ? 'Right, but not sure, so it repeats this gap. ' : `Step ${x.step} of ${RQ.GAPS.length}. ` : 'You’ll see it once more today. ') + 'Comes back ' + rqDay(x.due) + '.';
 }
-function rqFoot(cur, body) {
-  return `<section class="panel rq-fb ${rq.fb.ok ? 'ok' : 'no'}" role="status"><p class="rq-verdict"><b>${rq.fb.ok ? '✓ Right' : '✗ Not yet'}</b></p>${body}<p class="small" style="margin:8px 0 0"><b>${esc(rqLine(cur))}</b></p></section>
+function rqFoot(cur, body, extra) {
+  return `<section class="panel rq-fb ${rq.fb.ok ? 'ok' : 'no'}" role="status"><p class="rq-verdict"><b>${rq.fb.ok ? '✓ Right' : '✗ Not yet'}</b></p>${body}<p class="small" style="margin:8px 0 0"><b>${esc(rqLine(cur))}</b></p></section>${extra || ''}
   <div class="row" style="margin-top:12px"><button type="button" data-act="rq-next">${rq.i + 1 < rq.list.length ? 'Next' : 'Finish'}</button></div>`;
 }
 function rqCard(cur, q) {
@@ -724,8 +736,9 @@ function rqCard(cur, q) {
   const opts = radar ? `<div class="hy-radar-row"><button type="button" class="hy-radar-btn safe${cls(g.isSafe, fb && fb.pick === 'safe')}" data-act="rq-pick" data-i="safe"${dis}>✓ SAFE ACTION</button><button type="button" class="hy-radar-btn unsafe${cls(!g.isSafe, fb && fb.pick === 'unsafe')}" data-act="rq-pick" data-i="unsafe"${dis}>✕ UNSAFE TRAP</button></div>`
     : `<div class="hy-arcade-choices">${o.list.map((x, i) => `<button type="button" class="hy-choice-btn${cls(i === o.ans, fb && fb.pick === i)}" data-act="rq-pick" data-i="${i}"${dis}>${esc(x)}</button>`).join('')}</div>`;
   const note = `<details class="small" style="margin-top:8px"><summary>Open the full card: ${esc(q.c.title)}</summary><ul>${q.c.blocks.map(b => `<li><b>${esc(b.label)}:</b> ${esc(b.text)}</li>`).join('')}</ul><p style="margin:0"><b>${esc(q.c.mnemonicTitle)}</b></p></details>`;
-  return `${radar ? '<h1 class="rq-stem">Safe or unsafe?</h1>' : ''}${stem}${gate ? `<div class="cue-gate"><p class="small"><b>Say your answer first.</b> Then check it against the choices.</p><button type="button" data-act="rq-show">Show choices</button></div>` : opts}
-  ${fb ? rqFoot(cur, `<p style="margin:0">${esc(g.a)}</p>${!fb.ok && g.trapNote && g.trapNote !== g.a ? `<p class="small" style="margin:8px 0 0">${esc(g.trapNote)}</p>` : ''}${note}`) : ''}`;
+  const fid = pkFid(cur.k), before = fb ? '' : hkSlot(fid, pkFact(fid), false, false, 'rq', cur.retry);
+  return `${radar ? '<h1 class="rq-stem">Safe or unsafe?</h1>' : ''}${stem}${before}${gate ? `<div class="cue-gate"><p class="small"><b>Say your answer first.</b> Then check it against the choices.</p><button type="button" data-act="rq-show">Show choices</button></div>` : opts}
+  ${fb ? rqFoot(cur, `<p style="margin:0">${esc(g.a)}</p>${!fb.ok && g.trapNote && g.trapNote !== g.a ? `<p class="small" style="margin:8px 0 0">${esc(g.trapNote)}</p>` : ''}${note}`, `<div class="pk-after">${hkSlot(fid, pkFact(fid), true, fb.ok, 'rq', cur.retry)}</div>`) : ''}`;
 }
 function handoffExhibit(h) {
   return h ? `<div class="handoff won"><p class="who">${esc(h.speaker)} handed off. You objected to the marked line:</p>${h.script.map((l, i) => `<p class="hline${i === h.flaw ? ' flaw' : ''}" style="margin:0 0 6px">“${esc(l)}”${i === h.flaw ? ' <b>(your objection)</b>' : ''}</p>`).join('')}</div>` : '';
@@ -793,9 +806,9 @@ const RD_CTX = RD ? RD.build(window.HY_V054 ? HY_V054.HY_CARDS : [], window.CASE
 const RD_AREA = RD ? Object.fromEntries(RD.AREAS.map(a => [a[0], a])) : {};
 let frameUp = null;   // the best frame rise not yet shown: { k, from, to }
 const rdKeyOf = k => { const p = String(k).split(':'); return p[0] === 'card' && p[1] ? 'c:' + p[1] : p[0] === 'item' && p[1] ? 'i:' + p[1] : null; };
-function rdNote(s, k, ok, unaided) {
+function rdNote(s, k, ok, unaided, sure) {
   if (!RD || !k || !RD_CTX.area[k]) return s;
-  const r = RD.note(s, k, { ok: !!ok, unaided: !!unaided }, E.today(s), RD_CTX);
+  const r = RD.note(s, k, { ok: !!ok, unaided: !!unaided, sure: typeof sure === 'boolean' ? sure : undefined }, E.today(s), RD_CTX);
   r.ups.forEach(u => { if (!frameUp || u.to > frameUp.to || (u.to === frameUp.to && u.k === k)) frameUp = u; });
   return r.st;
 }
@@ -917,7 +930,8 @@ function readyView() {
   <h2 class="rd-h2">Card frames</h2><p class="small muted rd-sub">Earned by answering, never drawn by chance. Only answers without a hint move a frame up; hints still help, that answer just doesn’t count toward it.</p>${rdFrameRules()}
   <h2 class="rd-h2">The ward</h2><p class="small muted rd-sub">8 beds, one per exam area, biggest exam share first. A lamp brightens as more of its cards and questions reach Rare.</p>
   <div class="rd-beds">${bedHtml}</div>
-  <div class="row" style="margin:14px 0"><button type="button" data-act="rd-bed" data-a="${esc(dim.a[0])}">Review 5 from the dimmest bed</button></div>
+  ${(() => { const fa = RD.focusArea(st, E.today(st)); return fa ? `<p class="small" style="margin:14px 0 6px">This week’s focus: <b>${esc(RD_AREA[fa][1])}</b></p><div class="row" style="margin:0 0 14px;gap:10px"><button type="button" data-act="rd-bed" data-a="${esc(fa)}">Review 5 from your focus bed</button><button type="button" class="alt" data-act="rd-unfocus">Drop the focus</button></div>` : `<div class="row" style="margin:14px 0"><button type="button" data-act="rd-bed" data-a="${esc(dim.a[0])}">Review 5 from the dimmest bed</button></div>`; })()}
+  <div class="row" style="margin:0 0 14px"><button type="button" class="alt" data-nav="week">Weekly Shift Report ›</button></div>
   ${rdJudgement()}
   <p class="small muted">An item is one high-yield card or one case question. Which exam area each of the 210 cards belongs to, and which case questions count as its topic, is a draft mapping for review, like the rest of this Study Preview.</p>`;
 }
@@ -950,6 +964,113 @@ function frameSheet() {
     ${bed ? `<p class="small rd-bedline"><span class="rd-lamp sm" aria-hidden="true"></span><span><b>${esc(bed.a[1])}</b> ${u.from < 3 ? `${before}% → ${bed.lamp.pct}% Rare or Holo${bed.lamp.need ? ` · ${bed.lamp.need} more to brighten the lamp` : ''}` : `now ${bed.c[4]} Holo of ${bed.keys.length}`}</span></p>` : ''}
     <div class="row" style="gap:10px;margin-top:12px"><button type="button" data-act="fu-close">Keep going</button><button type="button" class="alt" data-act="fu-board">Readiness Board</button></div>
   </div></div>`;
+}
+
+
+/* ---------- R45.1: night chest, Weekly Shift Report, weekly focus (data in ready.js) ---------- */
+let chestOpen = false, chestN = 0;    // the opened-chest sheet is showing, and how many lamps it held
+let repWhich = null;      // 'this' or 'last' on the Shift Report
+const RD_COMPANION = 'Mara (night nurse)';
+function rdJudgeRows() {
+  const rows = RD_CJ.map(name => ({ name, n: 0, held: 0, pct: null }));
+  Object.keys(RQ_ITEMS).forEach(id => { const it = RQ_ITEMS[id].items.find(x => x.id === id), r = it && rows.find(x => x.name === it.cjmm), k = 'i:' + id; if (!r || !RD.rec(st, k)) return; r.n++; if (rdStep(k) >= 3) r.held++; });
+  rows.forEach(r => { r.pct = r.n >= 3 ? rdPct(r.held, r.n) : null; });
+  return rows;
+}
+// First open of each week keeps a picture of the judgement steps and beds, so the report can show change.
+function rdSnap() {
+  if (!RD) return;
+  const w = RD.weekStart(E.today(st)); if (st.ready && st.ready.snaps && st.ready.snaps[w]) return;
+  const b = {}; rdBeds().forEach(x => { b[x.a[0]] = x.lamp.pct; });
+  st = RD.setSnap(st, w, { j: rdJudgeRows().map(r => r.pct), b }); if (ls) E.save(ls, st);
+}
+function rdChestCard() {
+  if (!RD || !RQ) return '';
+  const t = E.today(st), L = RD.lamps(st, t); if (!L.n || (st.ready.chest && st.ready.chest.o === t)) return '';
+  const when = !L.since && L.days > 1 ? 'are waiting in the chest' : L.days > 1 || (L.since && RD.add(L.since, 1) < RD.add(t, -1)) ? 'went in since you last opened it' : 'went in overnight';
+  return `<section class="rd-chest" aria-labelledby="rdch"><span class="rd-chest-art" aria-hidden="true">${rdChestSvg(L.n, false)}</span>
+    <div class="rd-chest-txt"><p class="rd-eyebrow">Night chest</p><h2 id="rdch">${L.n} lamp${L.n === 1 ? '' : 's'} ${L.n === 1 ? when.replace('are waiting', 'is waiting') : when}</h2>
+    <p class="small muted" style="margin:0">One for each answer you got right without help.</p></div>
+    <button type="button" data-act="chest-open">Open</button></section>`;
+}
+function rdChestSvg(n, open) {
+  const lights = open ? Array.from({ length: Math.min(n, 10) }, (_, i) => `<circle cx="${22 + (i % 5) * 13}" cy="${34 + Math.floor(i / 5) * 11}" r="4.2" fill="#F4D58D" stroke="#C9821F" stroke-width="1"/>`).join('') : '';
+  const lid = open ? '<path d="M10 30 L18 8 L80 8 L88 30 Z" fill="#B9874A" stroke="#6B4A1C" stroke-width="2.4" stroke-linejoin="round"/>' : '<path d="M10 34 Q10 14 30 14 L68 14 Q88 14 88 34 Z" fill="#B9874A" stroke="#6B4A1C" stroke-width="2.4"/>';
+  return `<svg viewBox="0 0 98 84" width="100%" height="100%">${lid}${open ? '<ellipse cx="49" cy="34" rx="34" ry="10" fill="#FFE9B0" opacity="0.9"/>' + lights : ''}<rect x="10" y="34" width="78" height="42" rx="5" fill="#C99A5B" stroke="#6B4A1C" stroke-width="2.4"/><rect x="43" y="44" width="12" height="14" rx="2" fill="#F0B04A" stroke="#6B4A1C" stroke-width="2"/></svg>`;
+}
+// What today's round holds, in the order the review runs it.
+function rdRound() {
+  const list = RQ ? rvList() : [], misses = list.filter(x => !x.retry && !x.check).length, checks = list.filter(x => x.check), again = list.filter(x => x.retry).length;
+  const could = []; const want = new Set(checks.map(x => x.k));
+  rvChecks().forEach(x => { if (want.has(x.k) && could.length < 3 && x.c.step >= 2) could.push({ k: x.c.for, to: x.c.step + 1 }); });
+  return { total: list.length, misses, checks: checks.length, again, could };
+}
+function rdCompanion(R, t) {
+  const holo = R.could.find(c => c.to === 4), first = R.could[0];
+  if (!R.total) return RQ && RQ.left(st, t) === 0 ? 'Today’s review limit is already done. Everything else keeps until tomorrow.' : 'Nothing is due today; your frames are holding. A new card or a case file is the way forward.';
+  if (holo) return `One of yours could be locked in today: ${rdName(holo.k).title.slice(0, 70)}. Worth a look first.`;
+  if (first) return `${rdName(first.k).title.slice(0, 70)} could reach ${RD.FRAMES[first.to]} today if you get it without help.`;
+  if (R.misses) return `${R.misses} from the last few days came back. Start there while it’s quiet.`;
+  return ['Quiet night. The round is ready when you are.', 'Nothing urgent overnight. A short round keeps things fresh.'][hsh(t) % 2];
+}
+function rdChestSheet() {
+  const t = E.today(st), R = rdRound();
+  const rows = [[R.checks, 'spaced check', 'cards and questions whose next frame can be earned today'], [R.misses, 'missed question', 'back on their due day'], [R.again, 'second look', 'from earlier misses']].filter(r => r[0]);
+  return `<div class="rd-sheet" role="dialog" aria-modal="true" aria-labelledby="chh"><div class="rd-sheet-in">
+    <div class="rd-chest-head"><span class="rd-chest-art lg" aria-hidden="true">${rdChestSvg(chestN, true)}</span><div><p class="rd-eyebrow">Night chest · opened</p><h2 id="chh" tabindex="-1">${R.total ? 'Today’s round is ready' : 'All done for today'}</h2><p class="small muted" style="margin:0">${chestN} lamp${chestN === 1 ? '' : 's'} from answers right without help</p></div></div>
+    <p class="rd-companion"><b>${RD_COMPANION}:</b> “${esc(rdCompanion(R, t))}”</p>
+    ${R.total ? `<section class="panel rd-panel"><p class="rd-label">In the chest · ${R.total} review${R.total === 1 ? '' : 's'}</p>${rows.map(r => `<div class="rd-crow"><b class="rd-cn">${r[0]}</b><span><b>${r[1]}${r[0] === 1 ? '' : 's'}</b> · ${r[2]}</span></div>`).join('')}</section>` : ''}
+    ${R.could.length ? `<section class="panel rd-panel"><p class="rd-label">Could frame up today</p>${R.could.map(c => `<div class="rd-crow2"><span>${esc(rdName(c.k).title.slice(0, 80))}</span><span class="rd-chip rd-c${c.to}">could reach ${RD.FRAMES[c.to]}</span></div>`).join('')}</section>` : ''}
+    <p class="small muted">The chest holds no new facts and nothing random: it opens reviews that are already due. More lamps never mean more rewards, only a record of your answers.</p>
+    <div class="row" style="gap:10px">${R.total ? `<button type="button" data-act="chest-go">Start today’s round</button>${R.total > RQ.TIRED ? `<button type="button" class="alt" data-act="chest-3">Just ${RQ.TIRED}</button>` : ''}` : ''}<button type="button" class="alt" data-act="chest-close">${R.total ? 'Later' : 'Close'}</button></div>
+  </div></div>`;
+}
+// Monday onwards, until opened: last week's report waits on Today.
+function rdReportStrip() {
+  if (!RD) return '';
+  const t = E.today(st), w = RD.weekStart(t), lw = RD.add(w, -7), S = RD.span(st, lw, RD.add(w, -1));
+  if (!S.a || (st.ready && st.ready.rep === w)) return '';
+  return `<button type="button" class="rd-strip" data-act="rep-open">Your week is in · ${S.r + S.h} moved up to Rare or Holo <span aria-hidden="true">›</span></button>`;
+}
+function rdWeekLabel(a, b) { return `${rdDay(a)} – ${rdDay(b)}`; }
+function weekView() {
+  if (!RD) return '<h1>Weekly Shift Report</h1><p class="muted">Unavailable.</p>';
+  const t = E.today(st), w = RD.weekStart(t), lw = RD.add(w, -7);
+  const which = repWhich || (RD.span(st, lw, RD.add(w, -1)).a && t < RD.add(w, 3) ? 'last' : 'this');
+  const a = which === 'last' ? lw : w, b = which === 'last' ? RD.add(w, -1) : t, S = RD.span(st, a, b);
+  const snaps = st.ready.snaps || {}, before = snaps[a], after = which === 'last' ? snaps[w] : null;
+  const beds = rdBeds(), nowJ = rdJudgeRows(), fa = RD.focusArea(st, t);
+  const afterB = x => after ? after.b[x.a[0]] : x.lamp.pct, afterJ = i => after ? after.j[i] : nowJ[i].pct;
+  const delta = (x, y) => x == null || y == null ? '' : ` <span class="muted">(${y - x > 0 ? '+' : y - x < 0 ? '−' : ''}${Math.abs(y - x)})</span>`;
+  const dayRow = Array.from({ length: 7 }, (_, i) => { const d = RD.add(a, i), on = S.days.includes(d), fut = d > t; return `<span class="rd-dd${on ? ' on' : ''}${fut ? ' fut' : ''}" title="${esc(rdDay(d))}">${'MTWTFSS'[i]}</span>`; }).join('');
+  const up = S.r + S.h, slip = S.dk.slice(-10);
+  const dim = beds.filter(x => x.keys.length).sort((x, y) => afterB(x) - afterB(y)).slice(0, 3);
+  const sw = {}; S.sw.forEach(k => { if (k.charAt(0) !== 'i') return; const id = k.slice(2), cs = RQ_ITEMS[id], it = cs && cs.items.find(x => x.id === id); if (it && it.cjmm) sw[it.cjmm] = (sw[it.cjmm] || 0) + 1; });
+  const swTop = Object.keys(sw).sort((x, y) => sw[y] - sw[x])[0];
+  const pctS = S.s1 ? rdPct(S.s1r, S.s1) : null, pctN = S.s0 ? rdPct(S.s0r, S.s0) : null;
+  const line = S.a ? `${up} card${up === 1 ? '' : 's'} and question${up === 1 ? '' : 's'} moved up to Rare or Holo.${S.d ? ` ${S.d} slipped back.` : ''}${dim[0] ? ` ${dim[0].a[1]} is the dimmest bed.` : ''}` : (which === 'last' ? 'No answers last week. Nothing is lost; your frames and beds are as you left them.' : 'Nothing answered yet this week. Your frames and beds are as you left them.');
+  const nextArea = dim[0] && dim[0].a[0];
+  return `<h1>Weekly Shift Report</h1>
+  <div class="row" style="gap:8px;margin:0 0 12px" role="group" aria-label="Which week"><button type="button" class="${which === 'this' ? '' : 'alt'}" data-act="rep-week" data-w="this" aria-pressed="${which === 'this'}">This week</button><button type="button" class="${which === 'last' ? '' : 'alt'}" data-act="rep-week" data-w="last" aria-pressed="${which === 'last'}">Last week</button></div>
+  <p class="small muted" style="margin-top:0">${esc(rdWeekLabel(a, which === 'last' ? b : RD.add(w, 6)))}${which === 'this' ? ' · so far' : ''}</p>
+  <section class="rd-wline"><p class="rd-eyebrow">Your week in one line</p><p class="rd-wline-t">${esc(line)}</p></section>
+  <section class="panel rd-panel"><h2>Days on the ward</h2><div class="rd-days">${dayRow}</div>
+    <p class="small muted" style="margin:8px 0 0">${S.days.length} of 7 days · ${S.a} answer${S.a === 1 ? '' : 's'}. There is no streak to keep: missed days cost nothing.</p></section>
+  <section class="panel rd-panel"><h2>Moved up</h2>
+    ${[[4, S.h, 'Locked in, still right 21+ days on'], [3, S.r, 'Held, still right 7+ days on'], [2, S.l, 'Learned, right without help']].map(([s, n, txt]) => `<div class="rd-wrow"><span class="rd-sw rd-s${s}"></span><span class="rd-wrow-t"><b>${RD.FRAMES[s]}</b> · ${txt}</span><b class="rd-wn">+${n}</b></div>`).join('')}</section>
+  <section class="panel rd-panel"><h2>Slipped back</h2>
+    ${slip.length ? `<p class="small muted" style="margin:0 0 6px">A miss restarts the clock. These keep at least Uncommon and come back as reviews.</p>${slip.map(x => `<div class="rd-wrow2"><span>${esc(rdName(x[0]).title.slice(0, 70))}</span><span class="muted">${RD.FRAMES[x[1]]} → ${RD.FRAMES[x[2]]}</span></div>`).join('')}<div class="row" style="margin-top:10px"><button type="button" class="alt" data-act="rep-slipped" data-w="${which}">Review ${slip.length === 1 ? 'it' : `these ${slip.length}`} now</button></div>` : '<p class="small muted" style="margin:0">Nothing slipped back. Every Rare and Holo frame held.</p>'}</section>
+  <section class="panel rd-panel"><h2>Dimmest beds</h2><p class="small muted" style="margin:0 0 6px">Share at Rare or Holo${before ? ` (change ${which === 'last' ? 'over the week' : 'since your first visit this week'})` : ''}</p>
+    ${dim.map((x, i) => `<div class="rd-wbed"><div class="rd-wrow2"><span${i === 0 ? ' class="rd-weak"' : ''}>${esc(x.a[1])}</span><span><b>${afterB(x)}%</b>${before ? delta(before.b[x.a[0]], afterB(x)) : ''}</span></div><div class="rd-bed-bar"><i style="width:${afterB(x)}%"></i></div></div>`).join('')}</section>
+  <section class="panel rd-panel"><h2>Can you trust “Sure”?</h2>
+    ${S.s1 + S.s0 ? `<div class="rd-trust"><div class="rd-tbox sure"><b>${pctS == null ? '–' : pctS + '%'}</b><span>of answers marked <b>Sure</b> were right (${S.s1r} of ${S.s1})</span></div><div class="rd-tbox"><b>${pctN == null ? '–' : pctN + '%'}</b><span>of answers marked <b>Not sure</b> were right (${S.s0r} of ${S.s0})</span></div></div>
+    <p class="small muted" style="margin:8px 0 0">${S.s1 - S.s1r ? `${S.s1 - S.s1r} answer${S.s1 - S.s1r === 1 ? ' was' : 's were'} Sure and wrong${swTop ? `, mostly in ${esc(swTop)}` : ''}. Look at those first: confident errors stick.` : 'No confident errors this week.'}</p>` : '<p class="small muted" style="margin:0">Case questions in reviews and sprints ask whether you are sure. Answer a few to see this.</p>'}</section>
+  <section class="panel rd-panel"><h2>Judgement steps</h2><p class="small muted" style="margin:0 0 6px">Share of answered case questions now Rare or Holo${before ? ' (change)' : ''}. A dash means fewer than 3 answered.</p>
+    ${nowJ.map((r, i) => `<div class="rd-wrow2"><span>${i + 1}. ${esc(r.name)}</span><span><b>${afterJ(i) == null ? '–' : afterJ(i)}</b>${before ? delta(before.j[i], afterJ(i)) : ''}</span></div>`).join('')}</section>
+  ${nextArea ? `<section class="panel rd-panel"><h2>${which === 'last' ? 'This week' : 'Rest of the week'}</h2>
+    ${fa ? `<p style="margin:0 0 10px">Your focus: <b>${esc(RD_AREA[fa][1])}</b>. The Readiness Board’s bed button reviews from it.</p><div class="row"><button type="button" class="alt" data-act="rd-unfocus">Drop the focus</button></div>`
+      : `<p style="margin:0 0 10px">Suggested focus: <b>${esc(RD_AREA[nextArea][1])}</b>. Five a day from that bed is the quickest way to brighten it.</p><div class="row"><button type="button" data-act="rd-focus" data-a="${esc(nextArea)}">Make it ${which === 'last' ? 'this' : 'the'} week’s focus</button></div><p class="small muted" style="margin:6px 0 0">Optional. You can change or drop it any day.</p>`}</section>` : ''}
+  <p class="small muted">Weeks run Monday to Sunday on this device’s clock. Last week’s report waits on Today from Monday until you open it.</p>`;
 }
 
 /* ---------- Exam Hub, Focus Sprints & 2026 Blueprint ---------- */
@@ -1606,9 +1727,217 @@ function charting(sh){
 /* ---------- events ---------- */
 
 
+/* ---------- R45.2: pocket notes and memory hooks (logic in pocket.js) ---------- */
+const PK = window.POCKET;
+let pkShow = false, pkMsg = '';        // pocket note: answer shown; a line for the next note
+let hkEdit = null;                     // hook editor: { f, back }
+let hkSaved = '';                      // fact whose hook was just saved in the review box
+const PK_HOW = ['It shows <b>after</b> you answer this question next time, and on its pocket note.', 'You can open it as a hint before answering, but then that answer counts as Seen only.', 'It stays a draft until you check it against the card. A catchy hook with a wrong fact spreads easily.', 'It never earns points on its own.'];
+const pkCardOf = cid => window.HY_V054 ? HY_V054.HY_CARDS.find(c => c.id === cid) : null;
+function pkFact(f) { const p = String(f).split(':'), c = pkCardOf(p[0]), g = c && c.glances[+p[1]]; return g ? { f, c, g, i: +p[1] } : null; }
+const pkFid = k => { const p = String(k).split(':'); return p[0] === 'card' && p.length === 3 ? p[1] + ':' + p[2] : null; };
+// The one fact a hook belongs to, as the card states it.
+function pkFactText(q) { const g = q.g; return g.mode === 'chart' && g.template && Array.isArray(g.chips) && g.chips[g.answerIdx] ? g.template.replace('[ ___ ]', g.chips[g.answerIdx]) : g.a; }
+const pkCue = q => q.g.mode === 'radar' ? 'Safe or unsafe? ' + (q.g.statement || q.g.q) : q.g.q;
+const pkWhere = q => `${q.c.title} · round ${q.i + 1}`;
+// Facts from cards already met: rounds cleared, rounds missed, or rounds in the Recall Queue. The round waiting on the
+// Today card is left out, so a note never gives it away.
+function pkCands() {
+  if (!window.HY_V054) return [];
+  const ui = HY_V054.loadUi(), gl = ui.glances || {}, stats = ui.arcadeStats || {}, rqi = (st.recall && st.recall.items) || {}, out = [], pin = ui.pinnedCardId;
+  HY_V054.HY_CARDS.forEach(c => {
+    const n = Math.max(0, Math.min(5, gl[c.id] || 0)), miss = (stats[c.id] && stats[c.id].missedRounds) || [], s = RD ? rdStep('c:' + c.id) : 1;
+    c.glances.forEach((g, i) => {
+      if (c.id === pin && i === n && n < 5) return;
+      if (i < n || miss.includes(i) || rqi['card:' + c.id + ':' + i]) out.push({ f: c.id + ':' + i, s });
+    });
+  });
+  return out;
+}
+// Facts whose question is waiting in today's review: their note waits until that question is answered.
+function pkPending() {
+  const t = E.today(st), out = new Set(), addK = k => { const f = pkFid(k); if (f) out.add(f); };
+  if (RQ) RQ.due(st, t, rqElig).forEach(addK);
+  if (RD && RQ) rvChecks().forEach(x => addK(x.k));
+  if (window.HY_V054) { const ui = HY_V054.loadUi(), n = (ui.glances || {})[ui.pinnedCardId] || 0; if (n < 5) out.add(ui.pinnedCardId + ':' + n); }
+  return out;
+}
+function pkEnsure() {
+  if (!PK || !window.HY_V054) return;
+  const t = E.today(st); if (st.pocket && st.pocket.day && st.pocket.day.d === t) return;
+  const pend = pkPending(), s = PK.pick(st, t, pkCands(), f => pend.has(f));
+  if (s !== st) { st = s; if (ls) E.save(ls, st); }
+}
+function pkToday() {
+  const t = E.today(st), d = PK.day(st, t), pend = pkPending(), keys = d.keys.filter(f => pkFact(f));
+  return { keys, r: d.r, left: keys.filter(f => !d.r[f] && !pend.has(f)), held: keys.filter(f => !d.r[f] && pend.has(f)) };
+}
+function pkStrip() {
+  if (!PK || !window.HY_V054) return '';
+  pkEnsure(); const T = pkToday(); if (!T.keys.length) return '';
+  if (!T.left.length) return T.held.length ? `<p class="pk-wait small muted">${T.held.length} pocket note${T.held.length === 1 ? ' waits' : 's wait'} until you answer ${T.held.length === 1 ? 'its question' : 'their questions'} in review.</p>` : '';
+  const n = T.left.length;
+  return `<button type="button" class="pk-strip" data-act="pk-start" aria-label="Pocket notes: ${n === T.keys.length ? n + ' for today' : n + ' of ' + T.keys.length + ' left'}, about ${Math.max(1, Math.round(n * 0.4))} minute${Math.round(n * 0.4) > 1 ? 's' : ''}. Start"><span><b>Pocket notes</b> · ${n === T.keys.length ? n + ' for today' : n + ' of ' + T.keys.length + ' left'}</span><span class="pk-go">Start ›</span></button>`;
+}
+function pkHookBox(f, h, mode) {
+  // mode: 'note' on a pocket note; 'after' after answering (asks whether it helped); 'hint' opened before answering.
+  const t = E.today(st), ask = mode === 'after' && h.d < t && !PK.asked(st, f, t);
+  return `<div class="pk-hook${mode === 'hint' ? ' hint' : ''}"><div class="pk-hook-top"><span class="pk-lab">${mode === 'hint' ? 'YOUR HOOK · OPENED AS A HINT' : 'YOUR HOOK'}</span>${h.c ? '<span class="pk-chip ok">Checked against the card</span>' : '<span class="pk-chip draft">Draft · not checked yet</span>'}</div>
+    <p class="pk-hook-t">“${escRaw(h.t)}”</p>
+    ${ask ? `<div class="pk-help" role="group" aria-label="Did your hook help?"><span class="small">Did it help this time?</span><button type="button" class="alt small-btn" data-act="hk-help" data-f="${escRaw(f)}" data-v="1">It helped</button><button type="button" class="alt small-btn" data-act="hk-help" data-f="${escRaw(f)}" data-v="0">Not this time</button></div>` : mode === 'after' && h.d < t ? '<p class="small muted" style="margin:4px 0 0">Thanks. Noted for today.</p>' : ''}</div>`;
+}
+function pocketView() {
+  if (!PK || !window.HY_V054) return '<h1>Pocket notes</h1><p class="muted">Pocket notes are not available here.</p>';
+  pkEnsure();
+  const T = pkToday(), f = T.left[0], done = T.keys.filter(x => T.r[x]).length, head = `<div class="pk-head"><button type="button" class="link" data-nav="today">‹ Today</button><h1>Pocket notes</h1></div>`;
+  if (!f) {
+    const k = T.keys.filter(x => T.r[x] === 'k').length, n = T.keys.filter(x => T.r[x] === 'n').length;
+    return `${head}${pkMsg ? `<p class="small" role="status"><b>${esc(pkMsg)}</b></p>` : ''}<section class="panel"><h2 style="margin:0 0 6px">${T.keys.length ? (done ? 'Pocket notes done' : 'Nothing to show yet') : 'No pocket notes today'}</h2>
+      <p style="margin:0 0 8px">${T.keys.length ? done ? `You knew ${k} of ${done}.${n ? ` ${n} come${n === 1 ? 's' : ''} back tomorrow, with ${n === 1 ? 'its question' : 'their questions'} in your next review.` : ''}` : '' : 'Pocket notes come from cards you have already met. Clear a few card rounds and they start tomorrow.'}</p>
+      ${T.held.length ? `<p class="small muted" style="margin:0 0 8px">${T.held.length} note${T.held.length === 1 ? ' waits' : 's wait'} until you answer ${T.held.length === 1 ? 'its question' : 'their questions'} in review, so the note doesn’t give the answer away.</p>` : ''}
+      <p class="small muted" style="margin:0">Pocket notes never move a frame. The card’s question, answered without a hint, is what does.</p></section>
+      <div class="row" style="margin-top:12px"><button type="button" data-nav="today">Back to Today</button><button type="button" class="link" data-nav="hooks">My hooks</button></div>`;
+  }
+  const q = pkFact(f), s = RD ? rdStep('c:' + q.c.id) : 1, h = PK.hook(st, f), pos = T.keys.indexOf(f);
+  const dots = `<div class="pk-dots" aria-hidden="true">${T.keys.map((x, i) => `<span class="${T.r[x] ? 'on' : i === pos ? 'cur' : ''}"></span>`).join('')}</div>`;
+  const top = `<div class="pk-meta"><span>Note ${done + 1} of ${T.keys.length}</span><span>From cards you’ve met</span></div>${dots}`;
+  const chip = RD ? rdChip(s) : '', eyebrow = `<div class="pk-card-top"><span class="pk-sys">${esc(q.c.system)} · ${esc(q.c.title)}</span>${chip}</div>`;
+  if (!pkShow) return `${head}${pkMsg ? `<p class="small" role="status"><b>${esc(pkMsg)}</b></p>` : ''}${top}
+    <section class="pk-card rd-f${s}">${eyebrow}<p class="pk-cue">${esc(pkCue(q))}</p>
+      <div class="pk-gate"><b>Say it in your head first.</b> A full answer, not a feeling of knowing. Then check.</div>
+      <button type="button" class="pk-big" data-act="pk-show">Show the note</button></section>
+    <p class="small muted">Pocket notes are a warm-up: they never move a frame. The card’s question, answered without a hint, is what does.</p>`;
+  return `${head}${top}
+    <section class="pk-card rd-f${s}">${eyebrow}<p class="small muted" style="margin:0">${esc(pkCue(q))}</p><p class="pk-ans">${esc(q.g.a)}</p>
+      <div class="pk-own"><span class="pk-lab">CARD’S HOOK</span><p style="margin:2px 0 0"><b>${esc(q.c.mnemonicTitle)}.</b> ${esc((q.c.mnemonicLines || [])[0] || '')}</p></div>
+      ${h ? pkHookBox(f, h, 'note') : `<button type="button" class="link pk-write" data-act="hk-new" data-f="${escRaw(f)}" data-back="pocket">Write your own hook for this fact</button>`}
+      <p class="pk-src">Source: ${esc(q.c.openSource)}</p></section>
+    <p class="pk-q">Did you have it?</p>
+    <div class="pk-rate"><button type="button" data-act="pk-rate" data-v="k">Knew it</button><button type="button" class="alt" data-act="pk-rate" data-v="n">Not yet</button></div>
+    <p class="small muted"><b>Not yet</b> brings this note back tomorrow and puts the card’s question in your next review. <b>Knew it</b> moves on; the frame still waits for the real question.</p>`;
+}
+// Inline box under a missed card question in review.
+function hkWriteBox(f, q) {
+  const first = !Object.keys((st.pocket && st.pocket.hooks) || {}).length;
+  return `<section class="panel pk-write-box" aria-labelledby="hkw"><div class="pk-row"><h2 id="hkw">Write your own hook</h2><span class="small muted"><b>Optional</b></span></div>
+    <p class="small muted" style="margin:0 0 8px">Making your own hook is one of the better-tested ways to remember. A hook belongs to one fact, not the whole card. Tie it to this one:</p>
+    <p class="pk-fact"><b>Fact:</b> ${esc(pkFactText(q))}</p>
+    <label class="sr-only" for="hk-text">Your hook</label><textarea id="hk-text" class="hk-text" maxlength="${PK.MAX_LEN}" rows="3" data-f="${escRaw(f)}" placeholder="A sound-alike, a picture, a rhyme or first letters"></textarea>
+    <div class="pk-row small muted"><span>A sound-alike, a picture, a rhyme or first letters</span><span class="hk-count" aria-live="polite">0 / ${PK.MAX_LEN}</span></div>
+    <div class="row" style="gap:10px;margin-top:6px"><button type="button" data-act="hk-save" data-f="${escRaw(f)}">Save as draft</button><button type="button" class="alt" data-act="hk-skip">Skip</button></div>
+    ${first ? `<h3 class="pk-how">How your hook is used</h3><ul class="pk-howl">${PK_HOW.map(x => `<li>${x}</li>`).join('')}</ul>` : `<details class="small" style="margin-top:8px"><summary>How your hook is used</summary><ul class="pk-howl">${PK_HOW.map(x => `<li>${x}</li>`).join('')}</ul></details>`}</section>`;
+}
+// The hook slot on a card question: before answering it can be opened as a hint; after answering it shows.
+function hkSlot(f, q, answered, ok, where, retry) {
+  if (!PK || !f) return '';
+  const h = PK.hook(st, f), t = E.today(st);
+  if (!answered) {
+    if (!h) return '';
+    return PK.hinted(st, f, t) ? pkHookBox(f, h, 'hint') : `<div class="pk-hintbtn"><button type="button" class="alt small-btn" data-act="hk-hint" data-f="${escRaw(f)}" data-where="${where}">Show my hook</button><span class="small muted">This answer then counts as Seen only.</span></div>`;
+  }
+  if (h) return pkHookBox(f, h, retry ? 'note' : 'after') + (hkSaved === f ? '<p class="small" role="status" style="margin:6px 0 0"><b>Saved as a draft.</b> Check it against the card in <button type="button" class="link" data-nav="hooks">My hooks</button>.</p>' : '');
+  if (ok) return '';
+  if (where === 'rq' && !retry && !(rq && rq.hkSkip)) return hkWriteBox(f, q);
+  return `<p class="pk-write"><button type="button" class="link" data-act="hk-new" data-f="${escRaw(f)}" data-back="${where === 'rq' ? 'rq' : 'today'}">Write your own hook for this fact</button></p>`;
+}
+// The Today card: the hook slot sits under the question, above the frame line.
+function hkTodayCard(html) {
+  if (!PK || !html || !window.HY_V054 || html.indexOf('hy-arcade-box') < 0) return html;
+  const ui = HY_V054.loadUi(), cid = ui.pinnedCardId, n = (ui.glances || {})[cid] || 0; if (n >= 5) return html;
+  const f = cid + ':' + n, q = pkFact(f); if (!q) return html;
+  const fb = ui.arcadeFeedback, slot = hkSlot(f, q, !!fb, !!(fb && fb.ok), 'today', false);
+  if (!slot) return html;
+  const at = html.indexOf('<p class="rd-cardnext">');
+  return at < 0 ? html : html.slice(0, at) + `<div class="pk-today">${slot}</div>` + html.slice(at);
+}
+function hookView() {
+  const f = hkEdit && hkEdit.f, q = f && pkFact(f);
+  if (!PK || !q) return '<h1>Your hook</h1><p class="muted">This fact is no longer in the app.</p><button type="button" data-nav="hooks">My hooks</button>';
+  const h = PK.hook(st, f), v = h ? h.t : '';
+  return `<div class="pk-head"><button type="button" class="link" data-act="hk-back">‹ Back</button><h1>${h ? 'Edit your hook' : 'Write your own hook'}</h1></div>
+    <p class="small muted" style="margin:0 0 8px">${esc(pkWhere(q))}</p>
+    <section class="panel"><p class="small muted" style="margin:0 0 6px">A hook belongs to one fact, not the whole card. Tie it to this one:</p>
+      <p class="pk-fact"><b>Fact:</b> ${esc(pkFactText(q))}</p>
+      <label class="sr-only" for="hk-text">Your hook</label><textarea id="hk-text" class="hk-text" maxlength="${PK.MAX_LEN}" rows="3" data-f="${escRaw(f)}" placeholder="A sound-alike, a picture, a rhyme or first letters">${escRaw(v)}</textarea>
+      <div class="pk-row small muted"><span>A sound-alike, a picture, a rhyme or first letters</span><span class="hk-count" aria-live="polite">${v.length} / ${PK.MAX_LEN}</span></div>
+      <div class="row" style="gap:10px;margin-top:8px"><button type="button" data-act="hk-save" data-f="${escRaw(f)}">${h && h.c ? 'Save (back to draft)' : 'Save as draft'}</button><button type="button" class="alt" data-act="hk-back">Cancel</button>${h ? `<button type="button" class="link danger" data-act="hk-del" data-f="${escRaw(f)}">Delete hook</button>` : ''}</div>
+      ${h && h.c ? '<p class="small muted" style="margin:8px 0 0">Changing a checked hook makes it a draft again until you check it.</p>' : ''}</section>
+    <section class="panel" style="margin-top:12px"><h2 style="margin:0 0 6px">How your hook is used</h2><ul class="pk-howl">${PK_HOW.map(x => `<li>${x}</li>`).join('')}</ul></section>`;
+}
+function hooksView() {
+  if (!PK) return '<h1>My hooks</h1><p class="muted">Hooks are not available here.</p>';
+  const H = (st.pocket && st.pocket.hooks) || {}, S = PK.stats(st), C = PK.compare(st);
+  const ks = Object.keys(H).filter(f => pkFact(f)).sort((a, b) => (!!H[a].c - !!H[b].c) || (H[a].e < H[b].e ? 1 : H[a].e > H[b].e ? -1 : a < b ? -1 : 1));
+  const stat = (n, l) => `<div class="pk-stat"><b>${n}</b><span>${l}</span></div>`;
+  const use = h => h.y + h.n ? `Helped ${h.y} of ${h.y + h.n} time${h.y + h.n === 1 ? '' : 's'}` : `Wrote ${rdDay(h.d)} · not rated yet`;
+  const items = ks.map(f => {
+    const h = H[f], q = pkFact(f), s = RD ? rdStep('c:' + q.c.id) : 1;
+    return `<article class="pk-item rd-l${s}"><div class="pk-row"><b class="pk-it">${esc(pkWhere(q))}</b>${RD ? `<span class="rd-chip rd-c${s}">${esc(RD.FRAMES[s])}</span>` : ''}</div>
+      <p class="pk-hook-t">“${escRaw(h.t)}”</p>
+      <div class="pk-row"><span class="pk-chip ${h.c ? 'ok' : 'draft'}">${h.c ? 'Checked against the card' : 'Draft · not checked yet'}</span><span class="small muted">${use(h)}</span></div>
+      ${h.c ? `<div class="row" style="margin-top:4px"><button type="button" class="link" data-act="hk-new" data-f="${escRaw(f)}" data-back="hooks">Edit</button></div>`
+        : `<div class="pk-cmp"><div class="mine"><span class="pk-lab">YOUR HOOK</span>${escRaw(h.t)}</div><div class="card"><span class="pk-lab">THE CARD SAYS</span>${esc(pkFactText(q))}</div></div>
+      <div class="row pk-cmp-btns"><button type="button" data-act="hk-check" data-f="${escRaw(f)}">Matches: mark checked</button><button type="button" class="alt" data-act="hk-new" data-f="${escRaw(f)}" data-back="hooks">Edit</button></div>`}</article>`;
+  }).join('');
+  const hc = C.h[1], uc = C.u[1];
+  const cmp = hc + uc ? `<p style="margin:0 0 6px">A week after writing a hook, questions with one: <b>${C.h[0]} of ${hc}</b> right without help. Questions you missed without writing one: <b>${C.u[0]} of ${uc}</b>, a week after the miss.</p>
+      <p class="small muted" style="margin:0">${hc < 10 || uc < 10 ? 'Small numbers for now, so read them loosely. ' : ''}${C.open ? `${C.open} more ${C.open === 1 ? 'is waiting for its' : 'are waiting for their'} week. ` : ''}This is the check the four-week test uses to decide whether hooks stay prominent.</p>`
+    : `<p class="small muted" style="margin:0">${C.open ? `${C.open} question${C.open === 1 ? ' is waiting for its' : 's are waiting for their'} week. ` : ''}A week after you write a hook, or miss a question without one, its next answer without help shows up here. Then you can see whether hooks help you.</p>`;
+  return `<h1>My hooks</h1>
+    <div class="pk-stats">${stat(S.n, S.n === 1 ? 'hook' : 'hooks')}${stat(S.draft, 'to check')}${stat(S.asked ? `${S.y} / ${S.asked}` : '–', 'said they helped')}</div>
+    ${items || `<section class="panel"><p style="margin:0 0 6px"><b>No hooks yet.</b></p><p class="small muted" style="margin:0">When you miss a card question in review, you can write your own hook for that one fact. It shows after you answer next time, and on its pocket note.</p></section>`}
+    <section class="panel" style="margin-top:12px"><h2 style="margin:0 0 6px">Do hooks help you?</h2>${cmp}</section>`;
+}
+// R45.2.1: every pocket and hook change says so when this browser could not save it.
+function pkSave() { if (ls && !E.save(ls, st)) note.textContent = 'Progress could not be saved on this browser.'; }
+// Clicks for pocket notes and hooks. Returns true when handled.
+function pkClick(b) {
+  const a = b.dataset.act, t = E.today(st), f = b.dataset.f;
+  if (a === 'pk-start') { pkShow = false; pkMsg = ''; view = 'pocket'; render(true); window.scrollTo(0, 0); return true; }
+  if (a === 'pk-show') { pkShow = true; render(false); const an = app.querySelector('.pk-ans'); if (an) { an.setAttribute('tabindex', '-1'); an.focus({ preventScroll: true }); } return true; }
+  if (a === 'pk-rate') {
+    const T = pkToday(), cur = T.left[0]; if (!cur || !pkShow) return true;
+    const knew = b.dataset.v === 'k'; let s = PK.rate(st, cur, knew, t);
+    if (!knew && RQ) s = RQ.queue(s, 'card:' + cur, t);
+    pkShow = false; pkMsg = knew ? '' : 'Back tomorrow, with its question in your next review.';
+    st = s; pkSave();
+    render(true); window.scrollTo(0, 0); return true;
+  }
+  if (a === 'hk-new') { hkEdit = { f, back: b.dataset.back || view }; view = 'hook'; render(true); window.scrollTo(0, 0); return true; }
+  if (a === 'hk-back') { const back = hkEdit ? hkEdit.back : 'hooks'; hkEdit = null; view = back === 'rq' && !rq ? 'today' : back; render(true); window.scrollTo(0, 0); return true; }
+  if (a === 'hk-save') {
+    const el = document.getElementById('hk-text'), v = PK.text(el ? el.value : '');
+    if (!v) { if (el) { el.focus(); el.setAttribute('aria-invalid', 'true'); } return true; }
+    st = PK.setHook(st, f, v, t); pkSave();
+    if (view === 'hook') { const back = hkEdit ? hkEdit.back : 'hooks'; hkEdit = null; hkSaved = back === 'hooks' ? '' : f; view = back === 'rq' && !rq ? 'today' : back; render(true); window.scrollTo(0, 0); }
+    else { hkSaved = f; render(false); }
+    return true;
+  }
+  if (a === 'hk-del') { st = PK.delHook(st, f); pkSave(); const back = hkEdit ? hkEdit.back : 'hooks'; hkEdit = null; view = back === 'rq' && !rq ? 'today' : back; render(true); return true; }
+  if (a === 'hk-skip') { if (rq) rq.hkSkip = true; render(false); return true; }
+  if (a === 'hk-check') { st = PK.check(st, f, t); pkSave(); render(false); return true; }
+  if (a === 'hk-help') { st = PK.helped(st, f, b.dataset.v === '1', t); pkSave(); render(false); return true; }
+  if (a === 'hk-hint') {
+    st = PK.useHint(st, f, t);
+    // On the Today card the round is marked as helped, the same as the card's own hint.
+    if (b.dataset.where === 'today' && window.HY_V054) {
+      const ui = HY_V054.loadUi(), p = f.split(':'), c = pkCardOf(p[0]);
+      if (c && ui.pinnedCardId === c.id && ((ui.glances || {})[c.id] || 0) === +p[1]) {
+        const key = HY_V054.roundKey(c, +p[1]); ui.arcadeStats = ui.arcadeStats || {};
+        const S = ui.arcadeStats[c.id] || { firstTry: 0, attempts: 0, missedRounds: [], firstTryKeys: [], assistedKeys: [] };
+        S.assistedKeys = Array.isArray(S.assistedKeys) ? S.assistedKeys : []; S.firstTryKeys = Array.isArray(S.firstTryKeys) ? S.firstTryKeys : [];
+        if (!S.firstTryKeys.includes(key) && !S.assistedKeys.includes(key)) S.assistedKeys.push(key);
+        ui.arcadeStats[c.id] = S; HY_V054.saveUi(undefined, ui);
+      }
+    }
+    pkSave(); render(false); return true;
+  }
+  return false;
+}
+
 /* ---------- Event Listeners ---------- */
 app.addEventListener('click', e => {
-  if (window.HY_V054) { const hr = HY_V054.handleAction(e.target, undefined, undefined, m => { const nt = document.getElementById('note'); if (nt) nt.textContent = m; }); if (hr && (hr.missed || hr.answered)) { if (hr.missed && RQ) st = RQ.miss(st, hr.missed, E.today(st), 'wrong'); if (hr.answered) st = rdNote(st, 'c:' + hr.answered.cid, hr.answered.ok, hr.answered.unaided); if (ls && !E.save(ls, st)) hr.msg = 'Progress could not be saved on this browser.'; } if (hr && hr.msg) { const nt = document.getElementById('note'); if (nt) nt.textContent = hr.msg; } if (hr && hr.rerender) render(false); if (hr && hr.handled) return; }
+  if (window.HY_V054) { const hr = HY_V054.handleAction(e.target, undefined, undefined, m => { const nt = document.getElementById('note'); if (nt) nt.textContent = m; }); if (hr && (hr.missed || hr.answered)) { if (hr.missed && RQ) st = RQ.miss(st, hr.missed, E.today(st), 'wrong'); if (hr.answered) { st = rdNote(st, 'c:' + hr.answered.cid, hr.answered.ok, hr.answered.unaided); if (PK) st = PK.answer(st, hr.answered.cid + ':' + hr.answered.round, hr.answered.ok, hr.answered.unaided, E.today(st)); } if (ls && !E.save(ls, st)) hr.msg = 'Progress could not be saved on this browser.'; } if (hr && hr.msg) { const nt = document.getElementById('note'); if (nt) nt.textContent = hr.msg; } if (hr && hr.rerender) render(false); if (hr && hr.handled) return; }
   {
     const rb = e.target.closest('[data-act^="rp-"]');
     if (rb) {
@@ -1627,8 +1956,24 @@ app.addEventListener('click', e => {
       if (a === 'rp-clear') { const n = JSON.parse(JSON.stringify(st)); n.reports = []; set(n, false); render(false); return; }
     }
   }
+  const pb = e.target.closest('[data-act^="pk-"],[data-act^="hk-"]'); if (pb && PK && pkClick(pb)) return;
   const fu = e.target.closest('[data-act="fu-close"],[data-act="fu-board"]'); if (fu) { frameUp = null; if (fu.dataset.act === 'fu-board') { view = 'ready'; render(true); window.scrollTo(0, 0); } else render(false); return; }
   const rb2 = e.target.closest('[data-act="rd-bed"]'); if (rb2 && RD && RQ) { rdBedStart(rb2.dataset.a, 5); return; }
+  const r1 = e.target.closest('[data-act^="chest-"],[data-act^="rep-"],[data-act="rd-focus"],[data-act="rd-unfocus"]');
+  if (r1 && RD) {
+    const a1 = r1.dataset.act, t1 = E.today(st);
+    if (a1 === 'chest-open') { chestN = RD.lamps(st, t1).n; st = RD.openChest(st, t1); if (ls) E.save(ls, st); chestOpen = true; render(false); return; }
+    if (a1 === 'chest-close') { chestOpen = false; render(false); return; }
+    if (a1 === 'chest-go' || a1 === 'chest-3') { chestOpen = false; rqStart(a1 === 'chest-3' ? RQ.TIRED : undefined); return; }
+    if (a1 === 'rep-open') { st = JSON.parse(JSON.stringify(st)); st.ready.rep = RD.weekStart(t1); if (ls) E.save(ls, st); repWhich = 'last'; view = 'week'; render(true); window.scrollTo(0, 0); return; }
+    if (a1 === 'rep-week') { repWhich = r1.dataset.w === 'last' ? 'last' : 'this'; render(false); return; }
+    if (a1 === 'rep-slipped' && RQ) {
+      const w = RD.weekStart(t1), a = r1.dataset.w === 'last' ? RD.add(w, -7) : w, b = r1.dataset.w === 'last' ? RD.add(w, -1) : t1, have = new Set(), list = [];
+      RD.span(st, a, b).dk.slice(-10).forEach(x => { const k = rdAsk(x[0]); if (rqElig(k) && !have.has(k)) { have.add(k); list.push({ k, retry: false }); } });
+      if (!list.length) return; rq = { list, i: 0, log: [] }; rqFresh(); view = 'rq'; render(true); window.scrollTo(0, 0); return;
+    }
+    if (a1 === 'rd-focus' || a1 === 'rd-unfocus') { st = RD.setFocus(st, a1 === 'rd-focus' ? r1.dataset.a : null, RD.weekStart(t1)); if (ls) E.save(ls, st); render(false); return; }
+  }
   const nav = e.target.closest('[data-nav]'); if (nav) { if (nav.tagName === 'A') e.preventDefault(); view = nav.dataset.nav; render(true); window.scrollTo(0, 0); return; }
   const go = e.target.closest('[data-go]'); if (go) { const map = { files: 'files', hy: 'hyfeed', exam: 'exam', map: 'blueprint', today: 'today' }; view = map[go.dataset.go] || 'today'; render(true); return; }
   const bk = e.target.closest('[data-bank]'); if (bk && !bk.disabled) { if (bk.dataset.used) return; held = held === +bk.dataset.bank ? null : +bk.dataset.bank; app.querySelectorAll('[data-bank]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.bank === held)); return; }
@@ -1997,7 +2342,7 @@ app.addEventListener('submit', e => {
     const ri = curItem(); if (!ri) return; const rp = picks(ri);
     if (!E.validPicks(ri, rp)) { document.getElementById('err').textContent = E.pickError(ri, Array.isArray(rp) ? rp.filter(x => x != null) : rp); return; }
     const rs = E.score(ri, rp), ok = rs.points === rs.max, sure = !(e.submitter && e.submitter.dataset.sure === '0');
-    rqCommit(ok, { picks: rp, score: rs, unsure: ok && !sure, why: sure ? 'sure' : rs.points > 0 ? 'partial' : 'wrong' }); return;
+    rqCommit(ok, { picks: rp, score: rs, unsure: ok && !sure, sure, why: sure ? 'sure' : rs.points > 0 ? 'partial' : 'wrong' }); return;
   }
   if (view === 'file' && st.play) {
     const fi = E.fileItem(st, FILES), fp = picks(fi);
@@ -2029,6 +2374,8 @@ window.claude?.hot?.ready ? window.claude.hot.ready(() => boot(window.claude?.ho
 
 if (window.HY_V054) HY_V054.applyTheme();
 document.addEventListener('input', function (e) {
+  var hk = e.target && e.target.classList && e.target.classList.contains('hk-text') ? e.target : null;
+  if (hk) { var box = hk.closest('section') || hk.parentNode, c = box && box.querySelector('.hk-count'); if (c) c.textContent = hk.value.length + ' / ' + hk.maxLength; hk.removeAttribute('aria-invalid'); return; }
   var inp = e.target && e.target.closest && e.target.closest('[data-hy-picker-search]');
   if (!inp) return;
   var drawer = inp.closest('.hy-picker-drawer');

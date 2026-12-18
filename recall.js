@@ -1,4 +1,4 @@
-/* Shared Recall Queue (v0.54-R44.2): one dated list for missed card rounds, case questions, sprint questions and
+/* Shared Recall Queue (v0.54-R44.2; pocket-note "Not yet" R45.2): one dated list for missed card rounds, case questions, sprint questions and
    commissions. Pure logic, no DOM. Saved inside main progress as st.recall.
    A miss comes back tomorrow. Each right answer on a due day moves it to the next gap; five of them repair it.
    Same-day repeats never count, and a right answer before the due day changes nothing. */
@@ -8,7 +8,7 @@
   var CAPS = [['Light', 5], ['Steady', 12], ['Full', 20]], CAP = 12, TIRED = 3, RETRY_AFTER = 3, HIST_MAX = 120;
   var KEY = /^(card:HY-[A-Z]{2}-\d{2}:[0-4]|item:[A-Za-z0-9_-]{1,40}|comm:[A-Za-z0-9]{1,20})$/;
   var DAY = /^\d{4}-\d\d-\d\d$/;
-  var WHY = { sure: 1, wrong: 1, partial: 1, unsure: 1, who: 1, trigger: 1, action: 1 };
+  var WHY = { sure: 1, wrong: 1, partial: 1, unsure: 1, who: 1, trigger: 1, action: 1, self: 1 };
 
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
   function isRec(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
@@ -78,6 +78,15 @@
     if (!res.ok && r.again.keys.indexOf(k) < 0) r.again.keys.push(k);
     return s;
   }
+  // R45.2: "Not yet" on a pocket note. The question comes back tomorrow. It is your own rating, not a miss, so the
+  // miss count and the step stay; a question already in the queue only comes forward if it was due later.
+  function queue(st, k, today) {
+    if (!KEY.test(k) || !realDay(today)) return st;
+    var s = ensure(st), x = s.recall.items[k], tom = add(today, 1);
+    if (x && !x.done) { if (x.due > tom) x.due = tom; return s; }
+    s.recall.items[k] = { due: tom, step: 0, misses: x ? x.misses : 0, why: 'self', first: x ? x.first : today, last: '', right: x ? x.right : 0, done: false };
+    return s;
+  }
   function retried(st, k) { var s = ensure(st); s.recall.again.keys = s.recall.again.keys.filter(function (x) { return x !== k; }); return s; }
   function setCap(st, n) { var s = ensure(st); if (CAPS.some(function (c) { return c[1] === n; })) s.recall.cap = n; return s; }
 
@@ -141,7 +150,7 @@
     return s;
   }
 
-  var api = { GAPS: GAPS, CAPS: CAPS, TIRED: TIRED, RETRY_AFTER: RETRY_AFTER, clean: clean, ensure: ensure, rec: rec, gap: gap, miss: miss, unsure: unsure, right: right, answer: answer, retried: retried,
+  var api = { GAPS: GAPS, CAPS: CAPS, TIRED: TIRED, RETRY_AFTER: RETRY_AFTER, clean: clean, ensure: ensure, rec: rec, gap: gap, miss: miss, unsure: unsure, right: right, queue: queue, answer: answer, retried: retried,
     setCap: setCap, open: open, due: due, left: left, doneToday: doneToday, spread: spread, session: session, summary: summary, commVerdict: commVerdict, seed: seed, add: add };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RECALL = api;
 })(this);

@@ -1,4 +1,58 @@
-# NCLEX Shift · v0.54-R45.0 (Readiness core)
+# NCLEX Shift · v0.54-R45.2.1 (audit fixes)
+
+## R45.2.1 on top of R45.2
+Fixes from an independent audit (Gemini, 18 Dec 2026), each checked against the code and covered by a regression test. No clinical content, card, case or artwork changed; all 210 cards stay draft; backups import as before.
+
+- **Pocket notes:** a "Not yet" note whose question is waiting in today's review still comes back that day, once the question is answered, but no longer takes one of the day's 5 places. A returned note for a card round that is no longer in the app is dropped instead of holding a place forever.
+- **Saved data:** pocket and hook data of the wrong shape is read as repaired everywhere, not only at start.
+- **Hooks:** deleting a hook also drops its open one-week check, so "Do hooks help you?" counts only questions that had a hook. The 120-character limit counts characters, so an emoji is never cut in half. "Did it help?" is never counted on the day a hook was written.
+- **Saving:** every hook change (save, delete, check, did it help, opening it as a hint) now says so when the browser could not save it.
+- **Phone:** "It helped", "Not this time", "Show my hook" and "Write your own hook" are at least 44 px tall. Show the note moves focus to the answer for VoiceOver. In OLED, My hooks' comparison boxes use the dark theme, and they stack on screens under 360 px.
+- **Tests:** the sprint check that failed now and then counted answers the app had refused (items that need two boxes, or one in every column). It now fills those items properly and counts only accepted answers.
+
+# Earlier: v0.54-R45.2 (Pocket notes and memory hooks)
+
+## R45.2 on top of R45.1
+No clinical content, card, case or artwork changed. All 210 cards stay draft. Backups from R43.6.2 onward still import; R45.1 backups simply have no hooks yet.
+
+- **Pocket notes (Today, under the hero).** About 5 a day, picked once each morning from cards you have already met.
+  - Recall first: the note shows only the question. Say a full answer in your head, then tap Show the note to see the answer, the card's own hook, your hook if you wrote one, and the source.
+  - **Knew it / Not yet are your own ratings.** They never move a frame and never count as an answer. Frames still move only through real questions.
+  - **Not yet** brings the note back tomorrow and puts the card's question in your next review ("You said Not yet on its pocket note"). It is not counted as a miss.
+  - A note never gives away a question that is waiting in today's review, or the round on the Today card: that note waits until the question is answered.
+  - Notes you knew rest 3 days before they can come back. Notes with your hook come first, then the ones you have not seen longest, lower frames first.
+- **Hook slot: your own memory hooks.** One hook per fact (one card round), up to 120 characters.
+  - After a miss in review, an optional "Write your own hook" box sits under the feedback, naming the one fact it belongs to. You can also write or edit one from a pocket note, the Today card or My hooks.
+  - It shows **after** you answer that question next time, and on its pocket note, with "Did it help this time?" (once a day).
+  - **Show my hook** before answering is a hint: that answer counts as Seen only (in review, a right answer repeats its gap; on the Today card it is not a first-try round).
+  - It stays a **draft** until you check it side by side with the card (My hooks > Matches: mark checked). Editing a checked hook makes it a draft again. Hooks never earn points.
+- **My hooks** (More > My hooks): every hook with its card's frame, drafts first, how often it helped, and **Do hooks help you?**: a week after writing a hook, how often those questions were right without help, against questions you missed without writing one, a week after the miss. This is the check the four-week test uses.
+- **New data** saved as `pocket` inside main progress (so it travels in backups): today's notes and ratings, notes due back, hooks, the one-week checks and their totals, and today's hint list. Damaged entries are repaired at start, never fatal. The Recall Queue has one new reason, "self" (older builds read it as a miss).
+
+---
+
+# Earlier: v0.54-R45.1 (Return and review)
+
+## R45.1 on top of R45.0
+No clinical content, card, case or artwork changed. All 210 cards stay draft. Backups from R43.6.2 onward still import, and R45.0 backups bring their frames and history across.
+
+- **Night chest (Today).** One lamp goes in for every answer you got right without help. The next day the chest sits above the hero ("9 lamps went in overnight").
+  - Opening it shows today's round: spaced checks, missed questions, second looks, and which cards could frame up today. A one-line note from Mara, the night nurse, points to the best place to start.
+  - It holds no new facts and nothing random. It only opens reviews that are already due, inside your daily limit.
+  - It never expires: unopened days add up ("since you last opened it"), and a day with no answers adds nothing and costs nothing.
+- **Weekly Shift Report** (Ward > Shift Report; on Today from Monday until you open it). Covers this week so far or last week:
+  - Days on the ward, with no streak.
+  - Moved up by frame, and what slipped back after a miss, with a button to review those.
+  - The dimmest beds, with change.
+  - Can you trust "Sure"? How often your Sure and Not sure answers were right, and where confident errors cluster.
+  - Judgement steps, with change.
+  - An optional focus for the week. With a focus set, the Readiness Board's bed button reviews from that bed; drop it any day.
+- **How change is measured:** the first time you open the app each week, it keeps a picture of your beds and judgement steps. Changes compare against that. In the first week after updating, the report shows totals without changes.
+- **New data** saved inside `ready` (so it travels in backups): answers and unaided rights per day, sure/not-sure results, what slipped, the chest's last opening, weekly pictures, and the focus.
+
+---
+
+# Earlier: v0.54-R45.0 (Readiness core)
 
 ## R45.0 on top of R44.4
 No clinical content, card, case or artwork changed. All 210 cards stay draft. Backups from R43.6.2 onward still import.
