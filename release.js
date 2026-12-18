@@ -3,7 +3,7 @@
    but stays visible, marked, in the reviewer screen. Source: "NCLEX Shift v0.23 — Builder response to the review return",
    clinical correction queue A (9 Dec 2026). Restoring anything needs a revised, re-approved version. */
 (function (root) {
-  var VERSION = 'v0.54-R45.2.1';
+  var VERSION = 'v0.54-R45.3';
   // v0.44: staged corrections. Only approved ones (exact wording hash matches) change anything.
   var CORR = root.CORRECTIONS || (typeof require !== 'undefined' ? (function () { try { return require('./corrections.js'); } catch (e) { return null; } })() : null);
   var W = {

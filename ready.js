@@ -1,4 +1,4 @@
-/* Readiness ladder (v0.54-R45.0; night chest and Weekly Shift Report data R45.1). Pure logic, no DOM. Saved inside main progress as st.ready.
+/* Readiness ladder (v0.54-R45.0; night chest and Weekly Shift Report data R45.1; answers per bed and single-card beds R45.3). Pure logic, no DOM. Saved inside main progress as st.ready.
    Every high-yield card and every case question sits on a five-step ladder, shown as a card frame:
      New → Common (Seen) → Uncommon (Learned) → Rare (Held) → Holo (Locked in)
    Rules:
@@ -17,9 +17,10 @@
   var STEPS = ['New', 'Seen', 'Learned', 'Held', 'Locked in'];
   var HELD = 7, LOCKED = 21, OK_MAX = 7, LOG_MAX = 120, SNAP_MAX = 10, LIST_MAX = 20;
   // Per-day log: r/h rises to Rare/Holo, l rises to Uncommon, d drops after a miss, u unaided right answers, a answers,
-  // s1/s1r answers marked sure (and right), s0/s0r marked not sure (and right); sw sure-but-wrong keys; dk drops [key, from, to].
+  // s1/s1r answers marked sure (and right), s0/s0r marked not sure (and right); sw sure-but-wrong keys; dk drops [key, from, to];
+  // ar answers per bed (client-need area code → count, R45.3).
   var LOG_N = ['r', 'h', 'd', 'l', 'u', 'a', 's1', 's1r', 's0', 's0r'];
-  function blank() { var e = {}; LOG_N.forEach(function (f) { e[f] = 0; }); e.sw = []; e.dk = []; return e; }
+  function blank() { var e = {}; LOG_N.forEach(function (f) { e[f] = 0; }); e.sw = []; e.dk = []; e.ar = {}; return e; }
   var KEY = /^(c:HY-[A-Z]{2}-\d{2}|i:[A-Za-z0-9_-]{1,40})$/;
   var DAY = /^\d{4}-\d\d-\d\d$/;
 
@@ -32,6 +33,12 @@
   ];
   var AREA_OF_NAME = {}, AREA_OF_CODE = {}; AREAS.forEach(function (a) { AREA_OF_NAME[a[1]] = a[0]; AREA_OF_CODE[a[0]] = a; });
   // Card system text → client-need area. First match wins. Draft metadata.
+  // Single cards whose bed differs from the rule below (R45.3, from the reviewed care-bundle grouping). Draft metadata.
+  var CARD_AREA_ID = {
+    'HY-MC-03': 'CN-SIPC', 'HY-MC-07': 'CN-SIPC', 'HY-MC-04': 'CN-SIPC', 'HY-MC-05': 'CN-SIPC',
+    'HY-PS-01': 'CN-PPT', 'HY-PS-02': 'CN-PPT', 'HY-PS-13': 'CN-PPT',
+    'HY-OB-11': 'CN-PA', 'HY-OB-17': 'CN-PA', 'HY-OB-18': 'CN-PA', 'HY-OB-02': 'CN-PA', 'HY-OB-10': 'CN-PA', 'HY-OB-14': 'CN-PA', 'HY-SG-01': 'CN-PA'
+  };
   var CARD_AREA = [
     [/^Pharmacology/, 'CN-PPT'], [/^Management of Care/, 'CN-MOC'], [/^Infection Control/, 'CN-SIPC'], [/^Psychiatric/, 'CN-PSY'],
     [/^IV Therapy/, 'CN-PPT'],
@@ -72,6 +79,7 @@
       var h = r.log[d]; if (!isRec(h)) return;
       var e = blank(); LOG_N.forEach(function (f) { e[f] = int(h[f], 0, 99999, 0); });
       e.sw = Array.isArray(h.sw) ? h.sw.filter(function (k, i, a) { return typeof k === 'string' && KEY.test(k) && a.indexOf(k) === i; }).slice(0, LIST_MAX) : [];
+      if (isRec(h.ar)) AREAS.forEach(function (a) { var v = int(h.ar[a[0]], 1, 99999, 0); if (v) e.ar[a[0]] = v; });
       e.dk = Array.isArray(h.dk) ? h.dk.filter(function (x) { return Array.isArray(x) && typeof x[0] === 'string' && KEY.test(x[0]) && int(x[1], 0, 4, -1) >= 0 && int(x[2], 0, 4, -1) >= 0; }).slice(0, LIST_MAX).map(function (x) { return [x[0], x[1], x[2]]; }) : [];
       out.log[d] = e;
     });
@@ -136,8 +144,9 @@
     } else if (res && !res.ok) {
       x.ok = []; x.m = today;
     }
-    var ups = [], downs = [], D = logDay(s, today);
+    var ups = [], downs = [], D = logDay(s, today), bed = ctx && ctx.area && ctx.area[k];
     D.a++;
+    if (bed) { if (!isRec(D.ar)) D.ar = {}; D.ar[bed] = (D.ar[bed] || 0) + 1; }
     if (res && res.ok && res.unaided) D.u++;
     if (res && typeof res.sure === 'boolean') {
       if (res.sure) { D.s1++; if (res.ok) D.s1r++; else if (D.sw.indexOf(k) < 0 && D.sw.length < LIST_MAX) D.sw.push(k); }
@@ -205,6 +214,7 @@
       LOG_N.forEach(function (f) { o[f] += e[f] || 0; });
       (e.sw || []).forEach(function (k) { if (o.sw.indexOf(k) < 0) o.sw.push(k); });
       (e.dk || []).forEach(function (x) { o.dk.push(x); });
+      if (isRec(e.ar)) Object.keys(e.ar).forEach(function (a) { o.ar[a] = (o.ar[a] || 0) + (e.ar[a] || 0); });
       if (e.a) days.push(d);
     });
     o.days = days; return o;
@@ -222,6 +232,7 @@
   }
 
   function cardArea(card) {
+    if (card && CARD_AREA_ID[card.id]) return CARD_AREA_ID[card.id];
     var sys = String(card.system || '');
     for (var i = 0; i < CARD_AREA.length; i++) if (CARD_AREA[i][0].test(sys)) return CARD_AREA[i][1];
     return 'CN-PA';

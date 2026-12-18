@@ -1,4 +1,20 @@
-# NCLEX Shift · v0.54-R45.2.1 (audit fixes)
+# NCLEX Shift · v0.54-R45.3 (Care bundles)
+
+## R45.3 on top of R45.2.1
+No clinical content, card, case or artwork changed. All 210 cards stay draft. Backups from R43.6.2 onward still import.
+
+- **Care bundles.** Each bed's cards sit in small bundles of 2 to 6 linked topics: 55 bundles in all (bundles.js). The grouping is E's reviewed draft of 18 Dec 2026: Claude's draft, Gemini's 27 changes, and the two mass-casualty triage cards moved to Safety and Infection Prevention and Control. It stays draft metadata for E to correct.
+  - A bundle is complete when every card in it is Held (Rare or Holo) at the same time. Completing it restores one fixture in that bed's bay (an IV pole, a med cart), once, with a short "Bundle complete" sheet after the Frame up sheet.
+  - A restored fixture stays. If a card slips back after a miss, the bundle shows it ("1 slipped back"), and the card's question is already in the Recall Queue. Nothing is taken away.
+  - When every bundle in a bed has been restored, the bed is full and its blind goes up.
+  - Bundles only read the ladder; they never move a card. Bundles already complete when you update are restored quietly, with no sheet.
+- **Bed bay** (Readiness Board, tap a bed's bundles line): the bay picture, every fixture with its state, every bundle with one square per card coloured by frame, and "Review the closest bundle".
+- **Bundle** page: the cards with their frames and next steps, the draft "why they're linked" line, and "Review what can move today": only questions due or able to move up today.
+- **This week on the ward** (Readiness Board): answers per bed, Monday to today, and the closest bundle in each quiet bed, with "Review 5 from quiet beds" (taken from each quiet bed in turn). Nothing is lost in a quiet bed.
+- **Beds:** 14 cards change bed to match the reviewed grouping (restraints, falls, fire, incident reports and mass-casualty triage to Safety and Infection; lithium, serotonin syndrome vs NMS and antipsychotic effects to Pharmacology; acute pregnancy and postpartum complications and major burns to Physiological Adaptation). Their frames are unchanged; the Readiness Board's bed totals move with them. Health Promotion now holds only 2 cards, a content gap to fill.
+- **New data:** `ward` inside main progress (restored bundles and full beds, with dates), and answers per bed in each day of the ladder's log (`ar`). Both travel in backups and are repaired at start. Answers from before this update aren't split by bed, and the board says so.
+
+# Earlier: v0.54-R45.2.1 (audit fixes)
 
 ## R45.2.1 on top of R45.2
 Fixes from an independent audit (Gemini, 18 Dec 2026), each checked against the code and covered by a regression test. No clinical content, card, case or artwork changed; all 210 cards stay draft; backups import as before.

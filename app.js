@@ -328,11 +328,11 @@ const NAVSUB = {
 };
 function subnav() {
   const g = ['hyfeed','recall','pearlbook','pearls','wall','blindspots','binder'].includes(view) ? 'recall'
-    : ['ready','week','files','skills','comm'].includes(view) ? 'ward'
+    : ['ready','week','bay','bundle','files','skills','comm'].includes(view) ? 'ward'
     : ['exam','sprint','blueprint','trial'].includes(view) ? 'exam'
     : ['more','space','hooks','settings'].includes(view) ? 'more' : null;
   if (!g || view === 'pearls' || view === 'sprint') return '';
-  const active = view === 'pearlbook' ? 'recall' : view;
+  const active = view === 'pearlbook' ? 'recall' : view === 'bay' || view === 'bundle' ? 'ready' : view;
   return `<nav class="subnav" aria-label="Section">${NAVSUB[g].map(x => `<button type="button" class="${active === x[0] ? 'on' : 'alt'}" data-nav="${x[0]}" aria-current="${active === x[0] ? 'page' : 'false'}">${NAV_ICONS[x[0]] || ''}${x[1]}</button>`).join('')}</nav>`;
 }
 
@@ -347,7 +347,7 @@ function render(focus) {
   if (view !== 'sprint' && sprintRun && sprintRun.done) { sprintRun = null; st = withSprint(st, null); if (ls) E.save(ls, st); }
   const cur = view === 'review' ? 'review'
     : ['hyfeed','recall','pearlbook','pearls','wall','blindspots','rq','binder'].includes(view) ? 'hyfeed'
-    : ['ready','week','files','file','skills','comm'].includes(view) ? 'files'
+    : ['ready','week','bay','bundle','files','file','skills','comm'].includes(view) ? 'files'
     : ['exam','sprint','blueprint','trial'].includes(view) ? 'exam'
     : ['more','space','hooks','settings'].includes(view) ? 'more'
     : 'today';
@@ -388,6 +388,8 @@ function render(focus) {
   else if (view === 'skills') html = skillsView();
   else if (view === 'ready') html = readyView();
   else if (view === 'week') html = weekView();
+  else if (view === 'bay') html = bnBayView();
+  else if (view === 'bundle') html = bnBundleView();
   else if (view === 'more') html = planView();
   else if (view === 'space') html = spaceView();
   else if (view === 'hooks') html = hooksView();
@@ -406,6 +408,7 @@ function render(focus) {
   if (rpK) app.insertAdjacentHTML('beforeend', rpSheet());
   else if (chestOpen && RD) { app.insertAdjacentHTML('beforeend', rdChestSheet()); const ch = document.getElementById('chh'); if (ch) ch.focus({ preventScroll: true }); focus = false; }
   else if (frameUp && RD && !(view === 'sprint' && sprintRun && !sprintRun.done)) { app.insertAdjacentHTML('beforeend', frameSheet()); const fh = document.getElementById('fuh'); if (fh) fh.focus({ preventScroll: true }); focus = false; }
+  else if (bundleUp.length && BN && RD && !(view === 'sprint' && sprintRun && !sprintRun.done)) { const h = bnSheet(); if (h) { app.insertAdjacentHTML('beforeend', h); const bh = document.getElementById('bnh'); if (bh) bh.focus({ preventScroll: true }); focus = false; } }
   if (focus) {
     const h = app.querySelector('h1');
     if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: false }); }
@@ -680,7 +683,13 @@ function rqBoot() {
   rdBoot(); rdSnap();
   // R45.2: saved pocket notes and hooks are repaired once at start; reads after that can trust them.
   if (PK && st.pocket !== undefined) { const c = PK.clean(st.pocket); if (JSON.stringify(c) !== JSON.stringify(st.pocket)) { st = Object.assign({}, st, { pocket: c }); if (ls) E.save(ls, st); } }
-  if (view === 'pocket' || view === 'hook') view = 'today';
+  // R45.3: repair saved bundle data, and restore (quietly, with no sheet) any bundle already complete at update or restore.
+  bundleUp = [];
+  if (BN && RD) {
+    if (st.ward !== undefined) { const c = BN.clean(st.ward); if (JSON.stringify(c) !== JSON.stringify(st.ward)) { st = Object.assign({}, st, { ward: c }); if (ls) E.save(ls, st); } }
+    const r = BN.sweep(st, E.today(st), bnStepIn(st)); if (r.st !== st) { st = r.st; if (ls) E.save(ls, st); }
+  }
+  if (view === 'pocket' || view === 'hook' || view === 'bay' || view === 'bundle') view = 'today';
 }
 // Any scored case or sprint question. Help from the Strategy Lens is not a miss, and not proof of recall either.
 function rqNote(s, id, sc, sure, lens) {
@@ -810,7 +819,7 @@ function rdNote(s, k, ok, unaided, sure) {
   if (!RD || !k || !RD_CTX.area[k]) return s;
   const r = RD.note(s, k, { ok: !!ok, unaided: !!unaided, sure: typeof sure === 'boolean' ? sure : undefined }, E.today(s), RD_CTX);
   r.ups.forEach(u => { if (!frameUp || u.to > frameUp.to || (u.to === frameUp.to && u.k === k)) frameUp = u; });
-  return r.st;
+  return r.ups.length || r.downs.length ? bnSweep(r.st) : r.st;
 }
 function rdBoot() {
   if (!RD) return;
@@ -920,7 +929,7 @@ function readyView() {
       <div class="rd-bed-pct"><span>${b.lamp.pct}%</span><span class="small muted">Rare or Holo</span></div>
       <div class="rd-bed-bar"><i style="width:${b.lamp.pct}%"></i></div>
       <div class="rd-bed-need">${b.lamp.need ? `${b.lamp.need} more Rare to brighten` : 'Lamp fully lit'}</div>
-      <div class="small muted rd-bed-meta">${b.a[2]}–${b.a[3]}% of exam · ${b.keys.length} items${isDim ? ' · dimmest' : ''}</div></div>`;
+      <div class="small muted rd-bed-meta">${b.a[2]}–${b.a[3]}% of exam · ${b.keys.length} items${isDim ? ' · dimmest' : ''}</div>${bnBedLine(b.a[0])}</div>`;
   }).join('');
   return `<h1>Readiness Board</h1>
   <p class="muted" style="margin-top:0">What you still know after a gap, by exam area. Every card and case question carries a frame that only moves up when you answer without help.</p>
@@ -928,7 +937,8 @@ function readyView() {
     <div class="rd-bar" role="img" aria-label="${c[4]} Holo, ${c[3]} Rare, ${c[2]} Uncommon, ${c[1]} Common, ${c[0]} new">${rdSegs(c)}</div>
     <div class="rd-legend">${leg}</div>${w.d ? `<p class="small muted" style="margin:6px 0 0">${w.d} slipped back this week after a miss. They keep at least Uncommon and their clock restarts.</p>` : ''}</section>
   <h2 class="rd-h2">Card frames</h2><p class="small muted rd-sub">Earned by answering, never drawn by chance. Only answers without a hint move a frame up; hints still help, that answer just doesn’t count toward it.</p>${rdFrameRules()}
-  <h2 class="rd-h2">The ward</h2><p class="small muted rd-sub">8 beds, one per exam area, biggest exam share first. A lamp brightens as more of its cards and questions reach Rare.</p>
+  ${bnWeekPanel()}
+  <h2 class="rd-h2">The ward</h2><p class="small muted rd-sub">8 beds, one per exam area, biggest exam share first. A lamp brightens as more of its cards and questions reach Rare. Each bed’s cards sit in small bundles of linked topics; open a bed to see its bay.</p>
   <div class="rd-beds">${bedHtml}</div>
   ${(() => { const fa = RD.focusArea(st, E.today(st)); return fa ? `<p class="small" style="margin:14px 0 6px">This week’s focus: <b>${esc(RD_AREA[fa][1])}</b></p><div class="row" style="margin:0 0 14px;gap:10px"><button type="button" data-act="rd-bed" data-a="${esc(fa)}">Review 5 from your focus bed</button><button type="button" class="alt" data-act="rd-unfocus">Drop the focus</button></div>` : `<div class="row" style="margin:14px 0"><button type="button" data-act="rd-bed" data-a="${esc(dim.a[0])}">Review 5 from the dimmest bed</button></div>`; })()}
   <div class="row" style="margin:0 0 14px"><button type="button" class="alt" data-nav="week">Weekly Shift Report ›</button></div>
@@ -1935,6 +1945,144 @@ function pkClick(b) {
   return false;
 }
 
+/* ---------- R45.3: care bundles, bed bays and this week on the ward (logic in bundles.js) ---------- */
+const BN = window.BUNDLES;
+let bundleUp = [];      // bundles completed by recent answers, not yet shown: [{ id, full }]
+let bayCode = null, bundleId = null;
+const bnStepIn = s => cid => RD ? RD.step(s, 'c:' + cid, RD_CTX) : 0;
+const bnStep = cid => rdStep('c:' + cid);
+const bnBedNo = code => RD ? RD.AREAS.findIndex(a => a[0] === code) + 1 : 0;
+const bnCard = cid => window.HY_V054 ? HY_V054.HY_CARDS.find(c => c.id === cid) : null;
+function bnPip(s, big) { return `<span class="bn-pip bn-p${s}${big ? ' big' : ''}" aria-hidden="true"></span>`; }
+function bnPips(steps, big) { return `<span class="bn-pips" role="img" aria-label="${steps.filter(s => s >= 3).length} of ${steps.length} Held">${steps.map(s => bnPip(s, big)).join('')}</span>`; }
+// After any answer: bundles that are complete now for the first time restore their fixture, quietly saved, shown once.
+function bnSweep(s) {
+  if (!BN || !RD) return s;
+  const r = BN.sweep(s, E.today(s), bnStepIn(s));
+  r.newly.forEach(id => { if (!bundleUp.some(x => x.id === id)) bundleUp.push({ id, full: r.beds.includes(BN.BY_ID[id].bed) }); });
+  return r.st;
+}
+// Answers per bed this week (Monday to today), from the ladder's daily log.
+function bnWeek() {
+  const t = E.today(st), sp = RD.span(st, RD.weekStart(t), t), by = sp.ar || {};
+  let before = 0; const L = (st.ready && st.ready.log) || {};
+  sp.days.forEach(d => { const e = L[d], n = e && e.ar ? Object.values(e.ar).reduce((a, b) => a + b, 0) : 0; if (e && e.a > n) before += e.a - n; });
+  return { by, before, visited: RD.AREAS.filter(a => by[a[0]] > 0).length };
+}
+// Questions from a set of cards and case questions that are due or can move up today: due misses, spaced checks,
+// Seen ones not answered today, then new ones. The same order as a bed's review.
+function bnAsks(keys, n) {
+  const t = E.today(st), set = new Set(keys), mine = k => { const r = rdKeyOf(k); return r && set.has(r); }, out = [], have = new Set();
+  const take = k => { if ((n == null || out.length < n) && k && rqElig(k) && !have.has(k)) { have.add(k); out.push(k); } };
+  RQ.due(st, t, rqElig).filter(mine).forEach(take);
+  rvChecks().filter(x => mine(x.k)).forEach(x => take(x.k));
+  const fresh = k => { const x = RD.rec(st, k); return !x || x.l !== t; };
+  keys.filter(k => rdStep(k) === 1 && fresh(k)).forEach(k => take(rdAsk(k)));
+  keys.filter(k => rdStep(k) === 0).sort((a, b) => (hsh(t + a) % 9973) - (hsh(t + b) % 9973) || (a < b ? -1 : 1)).forEach(k => take(rdAsk(k)));
+  return out;
+}
+function bnStart(list, empty) {
+  if (!list.length) { const nt = document.getElementById('note'); if (nt) nt.textContent = empty; return; }
+  rq = { list: RQ.spread(list, rqGroup).map(k => ({ k, retry: false })), i: 0, log: [] }; rqFresh(); view = 'rq'; render(true); window.scrollTo(0, 0);
+}
+// Five from the quiet beds, taken in turn so each quiet bed gets a look.
+function bnQuietStart(codes) {
+  const per = codes.map(c => bnAsks(RD_CTX.keys.filter(k => RD_CTX.area[k] === c), 5)), out = [];
+  for (let i = 0; out.length < 5 && per.some(l => l.length > i); i++) per.forEach(l => { if (out.length < 5 && l[i]) out.push(l[i]); });
+  bnStart(out, 'Nothing in the quiet beds can move today. Come back tomorrow.');
+}
+function bnCanMove(b) { return bnAsks(b.cards.map(c => 'c:' + c)).length; }
+function bnWeekPanel() {
+  if (!BN) return '';
+  const W = bnWeek(), t = E.today(st), quiet = RD.AREAS.filter(a => !(W.by[a[0]] > 0));
+  const boxes = RD.AREAS.map((a, i) => { const n = W.by[a[0]] || 0; return `<span class="bn-wk${n ? ' on' : ''}"><b>${n || '–'}</b><i>${i + 1}</i></span>`; }).join('');
+  const rows = quiet.map(a => { const c = BN.closest(st, a[0], bnStep); if (!c) return ''; const m = bnCanMove(c.b);
+    return `<div class="bn-qrow"><div><span class="small muted"><b>${bnBedNo(a[0])}. ${esc(a[1])}</b></span><br><button type="button" class="link bn-qname" data-act="bn-bundle" data-id="${c.b.id}">${esc(c.b.name)}</button></div><div class="bn-qr"><b>${c.held} of ${c.total} Held</b><br><span class="small muted">${m ? `${m} can move up today` : 'Nothing due today'}</span></div></div>`; }).join('');
+  return `<section class="panel rd-panel bn-week"><h2>This week on the ward</h2>
+    <p class="small" style="margin:0 0 8px">${W.visited === 8 ? 'You answered in all 8 beds this week.' : `You answered in <b>${W.visited} of 8 beds</b>. The exam covers all eight, so the quiet ones are worth a short visit.`}</p>
+    <div class="bn-wks" role="img" aria-label="Answers this week by bed: ${RD.AREAS.map(a => W.by[a[0]] || 0).join(', ')}">${boxes}</div>
+    <p class="small muted" style="margin:6px 0 0">Answers per bed, Monday to today. Nothing is lost in a quiet bed.${W.before ? ` ${W.before} answer${W.before === 1 ? '' : 's'} from before this update aren’t split by bed.` : ''}</p></section>
+  ${quiet.length ? `<section class="panel rd-panel"><h2>Closest bundle in each quiet bed</h2>${rows}
+    <div class="row" style="margin-top:10px"><button type="button" data-act="bn-quiet">Review 5 from quiet beds</button></div>
+    <p class="small muted" style="margin:6px 0 0">Only questions that are due or can move up today, taken from each quiet bed in turn.</p></section>` : ''}`;
+}
+// The line under each bed on the Readiness Board.
+function bnBedLine(code) {
+  if (!BN || !BN.BEDS[code]) return '';
+  const B = BN.bed(st, code, bnStep), W = bnWeek(), n = W.by[code] || 0;
+  const segs = B.list.map(x => `<span class="${x.restored ? 'on' : ''}"></span>`).join('');
+  return `<div class="bn-bsegs" aria-hidden="true">${segs}</div><button type="button" class="link bn-open" data-act="bn-bay" data-a="${code}"><b>${B.restored} of ${B.n}</b> bundles${B.full ? ' · full' : ''} ›</button>
+    <div class="small bn-bweek${n ? '' : ' quiet'}">${n ? `${n} answer${n === 1 ? '' : 's'} this week` : 'Quiet this week'}</div>`;
+}
+// The bay: window (blind up once the bed is full), the bed, and one fixture per bundle.
+function bnBaySvg(B) {
+  const up = !!B.full;
+  return `<svg class="bn-baysvg" viewBox="0 0 340 150" role="img" aria-label="Bed ${bnBedNo(B.code)} bay: ${B.restored} of ${B.n} fixtures restored, blind ${up ? 'up' : 'down'}">
+    <rect x="0" y="0" width="340" height="150" rx="14" class="bn-wall"/><rect x="0" y="112" width="340" height="38" class="bn-floor"/>
+    <rect x="122" y="12" width="96" height="58" rx="6" class="${up ? 'bn-sky' : 'bn-glass'}"/><line x1="170" y1="12" x2="170" y2="70" class="bn-frame"/>
+    ${up ? '<circle cx="196" cy="34" r="9" class="bn-sun"/><rect x="122" y="12" width="96" height="8" rx="3" class="bn-blind"/>' : '<rect x="122" y="12" width="96" height="46" rx="6" class="bn-blind"/>'}
+    <rect x="108" y="84" width="124" height="30" rx="8" class="bn-bed"/><rect x="112" y="77" width="34" height="14" rx="5" class="bn-pillow"/><rect x="146" y="79" width="86" height="11" rx="5" class="bn-sheetc"/>
+    <line x1="114" y1="114" x2="114" y2="128" class="bn-leg"/><line x1="226" y1="114" x2="226" y2="128" class="bn-leg"/>
+    <text x="170" y="142" text-anchor="middle" class="bn-label">BED ${bnBedNo(B.code)}</text></svg>`;
+}
+function bnBayView() {
+  if (!BN || !RD || !BN.BEDS[bayCode]) return '<h1>Bed</h1><p class="muted">This bed is not available.</p><button type="button" data-nav="ready">Readiness Board</button>';
+  const B = BN.bed(st, bayCode, bnStep), a = RD_AREA[bayCode], c = BN.closest(st, bayCode, bnStep);
+  const fix = B.list.map(x => `<div class="bn-fix${x.restored ? ' on' : ''}"><b>${esc(x.b.fixture)}</b><span>${x.restored ? `Restored ${esc(rdDay(x.restored))}` : `${x.held}/${x.total} Held`}</span></div>`).join('');
+  const rows = B.list.map(x => `<button type="button" class="bn-row${x.complete ? ' done' : ''}" data-act="bn-bundle" data-id="${x.b.id}">
+      <span class="bn-row-top"><b>${esc(x.b.name)}</b>${x.complete ? '<span class="bn-chip ok">Complete</span>' : `<span class="small"><b>${x.held} of ${x.total} Held</b></span>`}</span>
+      <span class="bn-row-top">${bnPips(x.steps)}<span class="small muted">${x.restored ? 'Restored' : 'Restores'}: ${esc(x.b.fixture)}${x.slipped ? ` · ${x.slipped} slipped back` : ''}</span></span></button>`).join('');
+  return `<div class="pk-head"><button type="button" class="link" data-nav="ready">‹ Readiness Board</button><h1>Bed ${bnBedNo(bayCode)} · ${esc(a[1])}</h1></div>
+    <section class="panel bn-bay">${bnBaySvg(B)}
+      <div class="bn-row-top" style="margin-top:8px"><b>${B.restored} of ${B.n} bundles restored</b><span class="small muted">${B.heldCards} of ${B.cards} cards Held</span></div>
+      <p class="small muted" style="margin:4px 0 0">${B.full ? `Every bundle here is complete: the blind is up at bed ${bnBedNo(bayCode)}.` : `Each complete bundle puts one thing back in the bay. When all ${B.n} are back, the blind goes up at bed ${bnBedNo(bayCode)}.`}</p>
+      <div class="bn-fixes">${fix}</div></section>
+    <div class="bn-legend small muted">${bnPip(0)} New ${bnPip(1)} Common ${bnPip(2)} Uncommon ${bnPip(3)} Rare ${bnPip(4)} Holo</div>
+    <div class="bn-rows">${rows}</div>
+    ${c ? `<div class="row" style="margin-top:12px"><button type="button" data-act="bn-review" data-id="${c.b.id}">Review the closest bundle: ${esc(c.b.name)}</button></div>` : ''}
+    <p class="small muted">A bundle is complete when all its cards are Held (Rare or Holo) at the same time. The grouping is a draft for review, like the rest of this Study Preview.</p>`;
+}
+function bnBundleView() {
+  const b = BN && BN.BY_ID[bundleId];
+  if (!b || !RD) return '<h1>Bundle</h1><p class="muted">This bundle is not available.</p><button type="button" data-nav="ready">Readiness Board</button>';
+  const x = BN.status(st, b, bnStep), m = bnCanMove(b);
+  const cards = b.cards.map((cid, i) => { const c = bnCard(cid), k = 'c:' + cid, s = x.steps[i];
+    return `<div class="bn-card">${bnPip(s, true)}<div><div class="bn-row-top"><b>${esc(c ? c.title : cid)}</b>${rdChip(s)}</div><p class="small muted" style="margin:2px 0 0">${esc(rdNextLine(k))}</p></div></div>`; }).join('');
+  const togo = x.total - x.held;
+  return `<div class="pk-head"><button type="button" class="link" data-act="bn-bay" data-a="${b.bed}">‹ Bed ${bnBedNo(b.bed)}</button><h1>${esc(b.name)}</h1></div>
+    <section class="panel rd-panel"><div class="bn-row-top"><b>${x.held} of ${x.total} Held</b>${bnPips(x.steps, true)}</div>
+      <p class="small" style="margin:6px 0 0">${x.complete ? `Complete. The <b>${esc(b.fixture)}</b> is back in bed ${bnBedNo(b.bed)}’s bay.` : x.restored ? `The <b>${esc(b.fixture)}</b> stays in the bay. ${x.slipped} card${x.slipped === 1 ? '' : 's'} slipped back after a miss; its question is already in your review.` : `Restores the <b>${esc(b.fixture)}</b> in bed ${bnBedNo(b.bed)}’s bay. ${togo} card${togo === 1 ? '' : 's'} to go.`}</p></section>
+    <section class="panel rd-panel"><h2>The ${x.total} cards</h2>${cards}</section>
+    <section class="panel rd-panel"><h2>Why they’re linked</h2><p class="small bn-draft"><b>Draft grouping · yours to change</b></p><p class="small" style="margin:0">${esc(b.why)}</p></section>
+    ${m ? `<div class="row"><button type="button" data-act="bn-review" data-id="${b.id}">Review what can move today (${m})</button></div>` : `<p class="small muted">Nothing here can move up today. Each card’s next step is above.</p>`}
+    <p class="small muted">Cards can’t move up before their day, so there’s nothing to rush.</p>`;
+}
+function bnSheet() {
+  const u = bundleUp[0], b = BN.BY_ID[u.id];
+  if (!b) { bundleUp.shift(); return ''; }
+  const x = BN.status(st, b, bnStep), B = BN.bed(st, b.bed, bnStep);
+  const lines = b.cards.map((cid, i) => { const c = bnCard(cid); return `<div class="bn-sline"><span>${esc(c ? c.title : cid)}</span>${rdChip(x.steps[i], null)}</div>`; }).join('');
+  return `<div class="rd-sheet" role="dialog" aria-modal="true" aria-labelledby="bnh"><div class="rd-sheet-in">
+    <p class="rd-eyebrow">Bundle complete · Bed ${bnBedNo(b.bed)}</p><h2 id="bnh" tabindex="-1">${esc(b.name)}</h2>
+    <p class="small" style="margin:0 0 10px">All ${b.cards.length} cards are Held at the same time. The <b>${esc(b.fixture)}</b> is back in bed ${bnBedNo(b.bed)}’s bay.</p>
+    ${u.full ? `<p class="small bn-full"><b>Bed ${bnBedNo(b.bed)} is complete.</b> Every bundle is back, and the blind is up.</p>` : ''}
+    <div class="bn-sheet-bay">${bnBaySvg(B)}</div>
+    <div class="bn-slines">${lines}</div>
+    <p class="small bn-stays">It stays. If a card in this bundle slips back after a miss, the bundle shows it and its question comes back in review. Nothing in the bay is ever taken away.</p>
+    <div class="row" style="gap:10px;margin-top:12px"><button type="button" data-act="bn-seebed" data-a="${b.bed}">See bed ${bnBedNo(b.bed)}</button><button type="button" class="alt" data-act="bn-close">Close</button></div>
+  </div></div>`;
+}
+function bnClick(el) {
+  const a = el.dataset.act;
+  if (a === 'bn-close') { bundleUp.shift(); render(false); return true; }
+  if (a === 'bn-seebed') { bundleUp.shift(); bayCode = el.dataset.a; view = 'bay'; render(true); window.scrollTo(0, 0); return true; }
+  if (a === 'bn-bay') { bayCode = el.dataset.a; view = 'bay'; render(true); window.scrollTo(0, 0); return true; }
+  if (a === 'bn-bundle') { bundleId = el.dataset.id; view = 'bundle'; render(true); window.scrollTo(0, 0); return true; }
+  if (a === 'bn-review') { const b = BN.BY_ID[el.dataset.id]; if (b) bnStart(bnAsks(b.cards.map(c => 'c:' + c), 5), 'Nothing in this bundle can move today.'); return true; }
+  if (a === 'bn-quiet') { const W = bnWeek(); bnQuietStart(RD.AREAS.filter(x => !(W.by[x[0]] > 0)).map(x => x[0])); return true; }
+  return false;
+}
+
 /* ---------- Event Listeners ---------- */
 app.addEventListener('click', e => {
   if (window.HY_V054) { const hr = HY_V054.handleAction(e.target, undefined, undefined, m => { const nt = document.getElementById('note'); if (nt) nt.textContent = m; }); if (hr && (hr.missed || hr.answered)) { if (hr.missed && RQ) st = RQ.miss(st, hr.missed, E.today(st), 'wrong'); if (hr.answered) { st = rdNote(st, 'c:' + hr.answered.cid, hr.answered.ok, hr.answered.unaided); if (PK) st = PK.answer(st, hr.answered.cid + ':' + hr.answered.round, hr.answered.ok, hr.answered.unaided, E.today(st)); } if (ls && !E.save(ls, st)) hr.msg = 'Progress could not be saved on this browser.'; } if (hr && hr.msg) { const nt = document.getElementById('note'); if (nt) nt.textContent = hr.msg; } if (hr && hr.rerender) render(false); if (hr && hr.handled) return; }
@@ -1957,6 +2105,7 @@ app.addEventListener('click', e => {
     }
   }
   const pb = e.target.closest('[data-act^="pk-"],[data-act^="hk-"]'); if (pb && PK && pkClick(pb)) return;
+  const bn = e.target.closest('[data-act^="bn-"]'); if (bn && BN && RD && bnClick(bn)) return;
   const fu = e.target.closest('[data-act="fu-close"],[data-act="fu-board"]'); if (fu) { frameUp = null; if (fu.dataset.act === 'fu-board') { view = 'ready'; render(true); window.scrollTo(0, 0); } else render(false); return; }
   const rb2 = e.target.closest('[data-act="rd-bed"]'); if (rb2 && RD && RQ) { rdBedStart(rb2.dataset.a, 5); return; }
   const r1 = e.target.closest('[data-act^="chest-"],[data-act^="rep-"],[data-act="rd-focus"],[data-act="rd-unfocus"]');
