@@ -1,4 +1,22 @@
-# NCLEX Shift · v0.54-R45.3 (Care bundles)
+# NCLEX Shift · v0.54-R46.0 (Your nurse)
+
+## R46.0 on top of R45.3
+Final R46.0 merges Claude's build with the best of Gemini's independent R46.0-G (ward badge emblem, clipboard art, outlined stat cards, the lighter handoff note) and the fixes from both reviews (Docs 03, 05 and 06 in the review folder). Thanks to Gemini for the art and two careful reviews.
+
+No clinical content, card, case or artwork changed. All 210 cards stay draft. Backups from R43.6.2 onward still import; older backups simply have no nurse record yet, and the level is rebuilt from the frames at start.
+
+- **Your nurse** (Ward → Your nurse): level, rank, points, judgement stats, Train, the last charge nurse check and your hooks.
+  - **Level and rank from frames only.** 1 point for each card or case question at Rare, 2 at Holo; Level = points ÷ 10, rounded down, + 1 (shown up to 100). Ranks use the names of Benner's five stages at Levels 1, 10, 25, 50 and 75, with a plain line that they are not a prediction of passing the NCLEX.
+  - **A level, once reached, stays.** The highest level is saved (`nurse.peak`). If cards slip back after misses, the points go down and the page says how many slipped back; the level does not.
+  - **Level up** sheet when a frame up reaches a new level (after the frame-up and bundle sheets, never during a check or training), with the ward badge. A case question is named by its case title. Holo wording follows the ladder: cards need a linked case question, case questions only the three-week gap.
+- **Judgement stats.** The six clinical judgement steps, from case questions answered without help. Each shows Right now (the last answer was right) and Held (now Rare or Holo), with how many questions it rests on; under 3 answers shows a dash. A six-sided chart shows both, with every value also in text.
+- **Weakest step.** Each step with 3 or more answers gets one score: the lower of Right now and Held among questions first answered a week or more ago (Right now alone until it has 3 such questions). New questions never make a step look weak, and a step whose old questions are held but whose new answers are going wrong still shows up.
+- **Train · 5 questions.** 4 from the weakest step and 1 mixed in from the next weakest step (or, if no other step is ready, from the other steps in their usual order), at place 3, each from a different case. A saved training run shows a Resume card on Your nurse, and Train resumes it rather than starting over; a damaged saved run is cleared at start. Results are one list; open a question to see why. Order within a step: misses due in review, spaced checks due, seen but not yet Held, new, then Held; questions already answered today go last. The same progress always gives the same five: nothing is random. Training is saved like a check, so it survives closing the app, and it is never logged as a check. The results show how Right now moved and say Held only climbs after a week's gap.
+- **Charge nurse check.** Exam Sprints are now the end-of-shift charge nurse check (same rules: live questions from all 8 areas, no hints, no Strategy Lens, results at the end), with "Exam Sprint" kept as a small subtitle. The report (areas always in blueprint order): calls right, points with partial credit, one line from the charge nurse written from the results the same way every time, results by judgement step and by exam area, and Train for the weakest step.
+- **Fix:** a bed with one bundle now reads "0 of 1 bundle".
+- **New data:** `nurse` inside main progress: `{ v: 1, peak }`. It travels in backups and is repaired at start.
+
+# Earlier: v0.54-R45.3 (Care bundles)
 
 ## R45.3 on top of R45.2.1
 No clinical content, card, case or artwork changed. All 210 cards stay draft. Backups from R43.6.2 onward still import.

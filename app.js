@@ -60,14 +60,21 @@ function sprintEntry(e) {
   return { itemId: e.itemId, caseId: e.caseId, caseTitle: cs.title, cn: e.cn, item: it, patient: cs.patient || null, timeline: (cs.timeline || []).filter(x => !x.from_item || stNum >= x.from_item), policy_exhibit: cs.policy_exhibit || null, handoff: it.station === 'objection' && cs.handoff || null, originalStation: stNum };
 }
 function packSprint(r) {
-  return r && { items: r.items.map(e => ({ itemId: e.itemId, caseId: e.caseId, cn: e.cn })), idx: r.idx, answers: r.answers, done: !!r.done };
+  const p = r && { items: r.items.map(e => ({ itemId: e.itemId, caseId: e.caseId, cn: e.cn })), idx: r.idx, answers: r.answers, done: !!r.done };
+  if (p && r.train) p.train = r.train;   // R46.0: training for one judgement step (never counted as a check)
+  return p;
 }
 function unpackSprint(p) {
   if (!p || typeof p !== 'object' || !Array.isArray(p.items) || !p.items.length || !Array.isArray(p.answers) || !Number.isInteger(p.idx)) return null;
   const items = p.items.map(sprintEntry), n = items.length;
   if (items.some(x => !x) || p.answers.length !== p.idx || p.idx > n || !!p.done !== (p.idx === n)) return null;
   if (!p.answers.every(a => a && a.score && Number.isFinite(a.score.points) && Number.isFinite(a.score.max))) return null;
-  return { items, idx: p.idx, answers: p.answers, done: !!p.done };
+  const out = { items, idx: p.idx, answers: p.answers, done: !!p.done };
+  const t = p.train;
+  if (t && typeof t === 'object' && window.NURSE && window.NURSE.STEPS.includes(t.step) && (t.mixed === null || window.NURSE.STEPS.includes(t.mixed)) && Array.isArray(t.mix) && t.mix.length === n && t.before && typeof t.before === 'object')
+    out.train = { step: t.step, mixed: t.mixed, mix: t.mix.map(x => !!x), before: { n: Number.isInteger(t.before.n) ? t.before.n : 0, now: Number.isInteger(t.before.now) ? t.before.now : null, held: Number.isInteger(t.before.held) ? t.before.held : null } };
+  else if (t !== undefined) return null;
+  return out;
 }
 function withSprint(s, r) { const n = JSON.parse(JSON.stringify(s)); if (r) n.sprintLive = packSprint(r); else delete n.sprintLive; return n; }
 let backupPreview = null, backupMsg = '', backupErr = '';
@@ -84,6 +91,7 @@ function boot(saved) {
   note.textContent = [L.note, hyNote].filter(Boolean).join(' ');
   rqBoot();
   sprintRun = unpackSprint(st.sprintLive);
+  if (!sprintRun && st.sprintLive) { st = withSprint(st, null); if (ls) E.save(ls, st); }   // R46.0: drop a damaged saved run
   if (sprintRun) view = 'sprint';
   else if (st.shift) view = 'shift';
   else if (st.play && !st.play.done) view = 'file';
@@ -318,17 +326,18 @@ const NAV_ICONS = {
   hooks: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v9a4 4 0 0 1-8 0v-1"/><path d="M14 3h3"/><path d="M6 11l-2 2"/></svg>',
   space: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21h6M12 17v4M7 9a5 5 0 0 1 10 0c0 3-2 4-2 8H9c0-4-2-5-2-8z"/></svg>',
   settings: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>',
+  nurse: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0z"/><path d="M5 21a7 7 0 0 1 14 0"/><path d="M12 15v4M10 17h4"/></svg>',
   blueprint: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6z"/><path d="M9 3v15M15 6v15"/></svg>'
 };
 const NAVSUB = {
   recall: [['hyfeed','V2 Visual Cards'], ['recall','Pearls'], ['wall','Memory Wall'], ['blindspots','Recall Queue'], ['binder','Binder']],
-  ward: [['ready','Readiness Board'], ['week','Shift Report'], ['files','Case Files (' + (window.CASES ? window.CASES.length : 50) + ')'], ['skills','Skill Trees'], ['comm','Station Board']],
-  exam: [['exam','Focus Sprints'], ['blueprint','2026 Blueprint']],
+  ward: [['ready','Readiness Board'], ['nurse','Your nurse'], ['week','Shift Report'], ['files','Case Files (' + (window.CASES ? window.CASES.length : 50) + ')'], ['skills','Skill Trees'], ['comm','Station Board']],
+  exam: [['exam','Charge nurse check'], ['blueprint','2026 Blueprint']],
   more: [['more','Plan'], ['space','Study Space'], ['hooks','My hooks'], ['settings','Backup & Settings']]
 };
 function subnav() {
   const g = ['hyfeed','recall','pearlbook','pearls','wall','blindspots','binder'].includes(view) ? 'recall'
-    : ['ready','week','bay','bundle','files','skills','comm'].includes(view) ? 'ward'
+    : ['ready','nurse','week','bay','bundle','files','skills','comm'].includes(view) ? 'ward'
     : ['exam','sprint','blueprint','trial'].includes(view) ? 'exam'
     : ['more','space','hooks','settings'].includes(view) ? 'more' : null;
   if (!g || view === 'pearls' || view === 'sprint') return '';
@@ -347,7 +356,7 @@ function render(focus) {
   if (view !== 'sprint' && sprintRun && sprintRun.done) { sprintRun = null; st = withSprint(st, null); if (ls) E.save(ls, st); }
   const cur = view === 'review' ? 'review'
     : ['hyfeed','recall','pearlbook','pearls','wall','blindspots','rq','binder'].includes(view) ? 'hyfeed'
-    : ['ready','week','bay','bundle','files','file','skills','comm'].includes(view) ? 'files'
+    : ['ready','nurse','week','bay','bundle','files','file','skills','comm'].includes(view) || (view === 'sprint' && sprintRun && sprintRun.train) ? 'files'
     : ['exam','sprint','blueprint','trial'].includes(view) ? 'exam'
     : ['more','space','hooks','settings'].includes(view) ? 'more'
     : 'today';
@@ -387,6 +396,7 @@ function render(focus) {
   else if (view === 'comm') html = commView();
   else if (view === 'skills') html = skillsView();
   else if (view === 'ready') html = readyView();
+  else if (view === 'nurse') html = nrView();
   else if (view === 'week') html = weekView();
   else if (view === 'bay') html = bnBayView();
   else if (view === 'bundle') html = bnBundleView();
@@ -409,6 +419,7 @@ function render(focus) {
   else if (chestOpen && RD) { app.insertAdjacentHTML('beforeend', rdChestSheet()); const ch = document.getElementById('chh'); if (ch) ch.focus({ preventScroll: true }); focus = false; }
   else if (frameUp && RD && !(view === 'sprint' && sprintRun && !sprintRun.done)) { app.insertAdjacentHTML('beforeend', frameSheet()); const fh = document.getElementById('fuh'); if (fh) fh.focus({ preventScroll: true }); focus = false; }
   else if (bundleUp.length && BN && RD && !(view === 'sprint' && sprintRun && !sprintRun.done)) { const h = bnSheet(); if (h) { app.insertAdjacentHTML('beforeend', h); const bh = document.getElementById('bnh'); if (bh) bh.focus({ preventScroll: true }); focus = false; } }
+  else if (levelUp && NR && RD && !(view === 'sprint' && sprintRun && !sprintRun.done)) { app.insertAdjacentHTML('beforeend', nrLevelSheet()); const lh = document.getElementById('nrh'); if (lh) lh.focus({ preventScroll: true }); focus = false; }
   if (focus) {
     const h = app.querySelector('h1');
     if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: false }); }
@@ -494,9 +505,9 @@ function dayParts() {
   // 1-tap primary CTA above the fold
   let heroTitle, heroSub, heroBtn, heroSecondary = '';
   if (sprintRun && !sprintRun.done) {
-    heroTitle = 'Resume your sprint';
+    heroTitle = sprintRun.train ? 'Resume your training' : 'Resume your charge nurse check';
     heroSub = `Question ${sprintRun.idx + 1} of ${sprintRun.items.length}. Your answers are saved.`;
-    heroBtn = `<button type="button" class="hero-cta" data-act="sp-resume">Resume sprint</button>`;
+    heroBtn = `<button type="button" class="hero-cta" data-act="sp-resume">${sprintRun.train ? 'Resume training' : 'Resume check'}</button>`;
   } else if (sh) {
     heroTitle = `Resume your ${MIN[sh.mode || '15']} shift`;
     heroSub = `You’re on ${PHN[PH.indexOf(sh.phase)]}${sh.phase === 'rounds' ? ', question ' + (sh.r + 1) + ' of ' + sh.rounds.length : ''}. Everything you did is saved.`;
@@ -508,23 +519,23 @@ function dayParts() {
     heroSecondary = rqS.now > RQ.TIRED ? `<button type="button" class="hero-sub" data-act="rq-tired">Just ${RQ.TIRED}, I’m tired</button>` : nextCsObj ? `<button type="button" class="hero-sub" data-file="${esc(nextCsObj.id)}">Or open ${esc(nextCsObj.title)}</button>` : '';
   } else if (duePearls > 0) {
     heroTitle = `${duePearls} pearl${duePearls === 1 ? '' : 's'} ready for recall`;
-    heroSub = 'A quick 2-minute check before you start a Case File or Exam Sprint.';
+    heroSub = 'A quick 2-minute check before you start a Case File or a charge nurse check.';
     heroBtn = `<button type="button" class="hero-cta" data-act="pr-due">Review due pearls</button>`;
     if (nextCsObj) heroSecondary = `<button type="button" class="hero-sub" data-file="${esc(nextCsObj.id)}">Or open ${esc(nextCsObj.title)}</button>`;
   } else if (nextCsObj) {
     heroTitle = `Next up: ${nextCsObj.title}`;
     heroSub = nextCase.why || 'One short clinical shift with recovery and optional cue-first reveal.';
     heroBtn = `<button type="button" class="hero-cta" data-file="${esc(nextCsObj.id)}">Start Case File</button>`;
-    heroSecondary = `<button type="button" class="hero-sub" data-act="sp-start" data-n="10">10-item Exam Sprint</button>`;
+    heroSecondary = `<button type="button" class="hero-sub" data-act="sp-start" data-n="10">Charge nurse check · 10 questions</button>`;
   } else if (satPearls > 0) {
     heroTitle = `${satPearls} new pearl${satPearls === 1 ? '' : 's'} in your satchel`;
     heroSub = 'Pick up one pearl and choose whether to pin it to your Memory Wall.';
     heroBtn = `<button type="button" class="hero-cta" data-act="pr-open">Open satchel</button>`;
-    heroSecondary = `<button type="button" class="hero-sub" data-act="sp-start" data-n="10">10-item Exam Sprint</button>`;
+    heroSecondary = `<button type="button" class="hero-sub" data-act="sp-start" data-n="10">Charge nurse check · 10 questions</button>`;
   } else {
     heroTitle = doneToday ? 'Shift done. Another one is optional.' : 'Ready for a short shift?';
-    heroSub = 'Start a 10-item mixed Exam Sprint or pick a Case File from the Ward tab.';
-    heroBtn = `<button type="button" class="hero-cta" data-act="sp-start" data-n="10">Start 10-item Exam Sprint</button>`;
+    heroSub = 'Start a 10-question charge nurse check or pick a Case File from the Ward tab.';
+    heroBtn = `<button type="button" class="hero-cta" data-act="sp-start" data-n="10">Start a charge nurse check</button>`;
     heroSecondary = `<button type="button" class="hero-sub" data-nav="files">Browse Case Files</button>`;
   }
 
@@ -689,7 +700,10 @@ function rqBoot() {
     if (st.ward !== undefined) { const c = BN.clean(st.ward); if (JSON.stringify(c) !== JSON.stringify(st.ward)) { st = Object.assign({}, st, { ward: c }); if (ls) E.save(ls, st); } }
     const r = BN.sweep(st, E.today(st), bnStepIn(st)); if (r.st !== st) { st = r.st; if (ls) E.save(ls, st); }
   }
-  if (view === 'pocket' || view === 'hook' || view === 'bay' || view === 'bundle') view = 'today';
+  // R46.0: repair the saved nurse record and catch the level up to the frames, quietly (no sheet at start).
+  levelUp = null;
+  if (NR && RD) { const n = NR.lift(Object.assign({}, st, { nurse: NR.clean(st.nurse) }), RD, RD_CTX); if (JSON.stringify(n.nurse) !== JSON.stringify(st.nurse)) { st = n; if (ls) E.save(ls, st); } }
+  if (view === 'pocket' || view === 'hook' || view === 'bay' || view === 'bundle' || view === 'nurse') view = 'today';
 }
 // Any scored case or sprint question. Help from the Strategy Lens is not a miss, and not proof of recall either.
 function rqNote(s, id, sc, sure, lens) {
@@ -819,7 +833,15 @@ function rdNote(s, k, ok, unaided, sure) {
   if (!RD || !k || !RD_CTX.area[k]) return s;
   const r = RD.note(s, k, { ok: !!ok, unaided: !!unaided, sure: typeof sure === 'boolean' ? sure : undefined }, E.today(s), RD_CTX);
   r.ups.forEach(u => { if (!frameUp || u.to > frameUp.to || (u.to === frameUp.to && u.k === k)) frameUp = u; });
-  return r.ups.length || r.downs.length ? bnSweep(r.st) : r.st;
+  if (!r.ups.length && !r.downs.length) return r.st;
+  let n = bnSweep(r.st);
+  // R46.0: a frame up can raise the level. The level shown never drops, so only a new peak counts.
+  if (NR && r.ups.length) {
+    const was = NR.clean(s.nurse).peak, lifted = NR.lift(n, RD, RD_CTX), now = NR.clean(lifted.nurse).peak;
+    if (now > was) { const u = r.ups.slice().sort((a, b) => b.to - a.to)[0]; levelUp = { from: was, to: now, k: u.k, frame: u.to }; }
+    n = lifted;
+  }
+  return n;
 }
 function rdBoot() {
   if (!RD) return;
@@ -1087,24 +1109,29 @@ function weekView() {
 function examHubView() {
   const liveCount = (window.CASES || []).reduce((s, c) => s + (c.items || []).length, 0);
   const hist = ((st.sprints && st.sprints.history) || []).slice().reverse().slice(0, 5);
-  return `<h1>Exam-Condition Focus Sprints</h1>
-  <p class="muted">Interleaved live items across all 8 Client Needs categories. Zero animations, zero Strategy Lens, zero hints, and delayed end-of-set feedback — closest to real NCLEX decision pacing.</p>
-  ${sprintRun && !sprintRun.done ? `<section class="panel" style="margin:12px 0" aria-labelledby="spr"><h2 id="spr" style="margin:0 0 6px">Sprint in progress</h2>
-    <p class="small" style="margin:0 0 12px">Question ${sprintRun.idx + 1} of ${sprintRun.items.length}. Your answers are saved. Starting a new sprint replaces this one.</p>
-    <div class="row" style="gap:10px"><button type="button" data-act="sp-resume">Resume sprint</button><button type="button" class="alt" data-act="sp-discard">Discard it</button></div></section>` : ''}
+  const busy = sprintRun && !sprintRun.done, tr = busy && sprintRun.train;
+  return `<p class="rd-eyebrow2" style="margin:0 0 2px">Exam Sprint · end of shift</p>
+  <h1 style="margin:0 0 6px">Charge nurse check</h1>
+  <p class="muted" style="margin-top:0">End of shift: the charge nurse checks your calls. Live case questions from all 8 areas, mixed together. No hints, no Strategy Lens, and no feedback until the end, like the exam.</p>
+  ${busy ? `<section class="panel" style="margin:12px 0" aria-labelledby="spr"><h2 id="spr" style="margin:0 0 6px">${tr ? 'Training in progress' : 'Check in progress'}</h2>
+    <p class="small" style="margin:0 0 12px">${tr ? esc(sprintRun.train.step) + ' training, question' : 'Question'} ${sprintRun.idx + 1} of ${sprintRun.items.length}. Your answers are saved. Starting a check replaces it.</p>
+    <div class="row" style="gap:10px"><button type="button" data-act="sp-resume">${tr ? 'Resume training' : 'Resume check'}</button><button type="button" class="alt" data-act="sp-discard">Discard it</button></div></section>` : ''}
   <section class="panel" style="margin:12px 0">
-    <h2 style="margin:0 0 6px">Start a Focus Sprint</h2>
-    <p class="small muted" style="margin:0 0 12px">Draws from ${liveCount} live items across ${(window.CASES || []).length} Case Files. Scores are practice diagnostics, never a pass prediction.</p>
+    <h2 style="margin:0 0 6px">Start a check</h2>
+    <p class="small muted" style="margin:0 0 12px">${liveCount} questions across ${(window.CASES || []).length} Case Files. A practice score, never a pass prediction.</p>
     <div class="row" style="gap:10px">
-      <button type="button" data-act="sp-start" data-n="10">Start 10-item Sprint</button>
-      <button type="button" class="alt" data-act="sp-start" data-n="15">Start 15-item Sprint</button>
+      <button type="button" data-act="sp-start" data-n="10">10 questions</button>
+      <button type="button" class="alt" data-act="sp-start" data-n="15">15 questions</button>
     </div>
   </section>
-  ${hist.length ? `<section class="panel" style="margin-top:16px"><h2>Recent Sprints</h2><ul class="dset">${hist.map(h => `<li><div><b>${esc(h.day)}</b> · ${h.count} items · <b>${h.pct}%</b> (${h.pts}/${h.max} pts)</div></li>`).join('')}</ul></section>` : ''}`;
+  ${hist.length ? `<section class="panel" style="margin-top:16px"><h2>Recent checks</h2><ul class="dset">${hist.map(h => `<li><div><b>${esc(rdDay(h.day))}</b> · ${h.count} questions · <b>${h.pct}%</b></div></li>`).join('')}</ul></section>` : ''}
+  <p class="small muted" style="margin-top:12px">Every answer here is given without help, so it counts for your frames and judgement stats.</p>`;
 }
 
 function sprintView() {
   if (!sprintRun) return examHubView();
+  if (sprintRun.done && sprintRun.train) return nrTrainDone();
+  if (sprintRun.done && NR) return nrReportView();
   if (sprintRun.done) {
     let pts = 0, max = 0;
     const byCn = {};
@@ -1139,7 +1166,8 @@ function sprintView() {
   const spChart = (entry.timeline || []).length ? `<details class="exhibit" open><summary>Chart · ${esc((entry.patient && entry.patient.alias) || entry.caseTitle)}</summary><div class="scroll"><table class="ext"><tbody>${entry.timeline.map(x => `<tr><th scope="row">${esc(x.t)}</th><td>${esc(x.data)}</td></tr>`).join('')}</tbody></table></div></details>` : '';
   const spPatient = entry.patient ? `<p class="small muted" style="margin:0 0 8px"><b>${esc(entry.patient.alias)}</b> · ${esc(entry.patient.setting || '')}${entry.patient.one_liner ? ' — ' + esc(entry.patient.one_liner) : ''}</p>` : '';
   const spPolicy = entry.policy_exhibit ? policyHtml(entry.policy_exhibit) : '';
-  return `<div class="sprint-bar"><span class="small"><b>Focus Sprint</b> · Question ${sprintRun.idx + 1} of ${sprintRun.items.length} · No hints</span><button type="button" class="link" data-act="sp-exit">Save and exit</button></div>
+  const spName = sprintRun.train ? `Training · ${esc(sprintRun.train.step)}${sprintRun.train.mixed ? ' + 1 mixed in' : ''}` : 'Charge nurse check';
+  return `<div class="sprint-bar"><span class="small"><b>${spName}</b> · Question ${sprintRun.idx + 1} of ${sprintRun.items.length} · No hints</span><button type="button" class="link" data-act="sp-exit">Save and exit</button></div>
   <p class="eyebrow">${esc(entry.caseTitle)} · ${esc(tname(it))}</p>
   ${spPatient}${spPolicy}${spChart}${handoffExhibit(entry.handoff)}
   ${draftBadge('item', it.id)}
@@ -2011,7 +2039,7 @@ function bnBedLine(code) {
   if (!BN || !BN.BEDS[code]) return '';
   const B = BN.bed(st, code, bnStep), W = bnWeek(), n = W.by[code] || 0;
   const segs = B.list.map(x => `<span class="${x.restored ? 'on' : ''}"></span>`).join('');
-  return `<div class="bn-bsegs" aria-hidden="true">${segs}</div><button type="button" class="link bn-open" data-act="bn-bay" data-a="${code}"><b>${B.restored} of ${B.n}</b> bundles${B.full ? ' · full' : ''} ›</button>
+  return `<div class="bn-bsegs" aria-hidden="true">${segs}</div><button type="button" class="link bn-open" data-act="bn-bay" data-a="${code}"><b>${B.restored} of ${B.n}</b> bundle${B.n === 1 ? '' : 's'}${B.full ? ' · full' : ''} ›</button>
     <div class="small bn-bweek${n ? '' : ' quiet'}">${n ? `${n} answer${n === 1 ? '' : 's'} this week` : 'Quiet this week'}</div>`;
 }
 // The bay: window (blind up once the bed is full), the bed, and one fixture per bundle.
@@ -2106,6 +2134,7 @@ app.addEventListener('click', e => {
   }
   const pb = e.target.closest('[data-act^="pk-"],[data-act^="hk-"]'); if (pb && PK && pkClick(pb)) return;
   const bn = e.target.closest('[data-act^="bn-"]'); if (bn && BN && RD && bnClick(bn)) return;
+  const nr = e.target.closest('[data-act^="nr-"]'); if (nr && NR && RD && nrClick(nr)) return;
   const fu = e.target.closest('[data-act="fu-close"],[data-act="fu-board"]'); if (fu) { frameUp = null; if (fu.dataset.act === 'fu-board') { view = 'ready'; render(true); window.scrollTo(0, 0); } else render(false); return; }
   const rb2 = e.target.closest('[data-act="rd-bed"]'); if (rb2 && RD && RQ) { rdBedStart(rb2.dataset.a, 5); return; }
   const r1 = e.target.closest('[data-act^="chest-"],[data-act^="rep-"],[data-act="rd-focus"],[data-act="rd-unfocus"]');
@@ -2230,7 +2259,7 @@ app.addEventListener('click', e => {
     sprintRun = { items: built.items.map(sprintEntry).filter(Boolean), idx: 0, answers: [], done: false };
     view = 'sprint'; set(withSprint(st, sprintRun)); window.scrollTo(0, 0); return;
   }
-  if (a === 'sp-exit') { view = 'exam'; render(true); window.scrollTo(0, 0); return; }
+  if (a === 'sp-exit') { view = sprintRun && sprintRun.train ? 'nurse' : 'exam'; render(true); window.scrollTo(0, 0); return; }
   if (a === 'rq-start') { rqStart(); return; }
   if (a === 'rq-tired') { rqStart(RQ.TIRED); return; }
   if (a === 'rq-more') { rqStart(+b.dataset.n || 5); return; }
@@ -2477,7 +2506,8 @@ app.addEventListener('submit', e => {
     sprintRun.answers.push({ picks: fp, score: sc, sure });
     let s2 = SP ? SP.recordConfidence(st, it.id, entry.caseId, sc.points === sc.max, sure ? 'Sure' : 'Unsure', false, E.today(st)) : st;
     sprintRun.idx++;
-    if (sprintRun.idx >= sprintRun.items.length) {
+    if (sprintRun.idx >= sprintRun.items.length && sprintRun.train) sprintRun.done = true;
+    else if (sprintRun.idx >= sprintRun.items.length) {
       sprintRun.done = true;
       const pts = sprintRun.answers.reduce((a, x) => a + x.score.points, 0);
       const max = sprintRun.answers.reduce((a, x) => a + x.score.max, 0);
@@ -2517,6 +2547,157 @@ app.addEventListener('submit', e => {
   lensOpen = false; set(E.answer(st, C, p), false);
   const r = app.querySelector('.replay'); if (r) r.scrollIntoView({ block: 'nearest' });
 });
+
+/* ---------- R46.0: Your nurse, training the weakest step, level and rank (logic in nurse.js) ---------- */
+const NR = window.NURSE;
+let levelUp = null;     // { from, to, k, frame }: a new peak level reached by a frame up, not yet shown
+const NR_ITEMS = (() => {   // every case question on the ladder, in content order, with its step and case
+  const out = [];
+  (window.CASES || []).forEach(cs => (cs.items || []).forEach(it => { if (RD_CTX && RD_CTX.area['i:' + it.id] && it.cjmm) out.push({ id: it.id, caseId: cs.id, cjmm: it.cjmm }); }));
+  return out;
+})();
+function nrStats() { return NR.stats(st, NR_ITEMS, RD, RD_CTX, E.today(st)); }
+function nrPct(v) { return v === null ? '–' : v + '%'; }
+
+// Six-sided chart: Right now (teal, outer) and Held (amber, inner). A step under 3 answers sits at the centre
+// and is labelled with a dash. All text stays inside the 400 × 290 box at any width (checked by the tests).
+function nrRadar(rows, weak) {
+  const cx = 200, cy = 142, R = 84, pt = (i, v) => { const a = (-90 + i * 60) * Math.PI / 180; return [cx + R * v / 100 * Math.cos(a), cy + R * v / 100 * Math.sin(a)]; };
+  const poly = vals => vals.map((v, i) => pt(i, v).map(x => x.toFixed(1)).join(',')).join(' ');
+  const grid = [25, 50, 75, 100].map(v => `<polygon points="${poly([v, v, v, v, v, v])}" class="nr-grid"/>`).join('')
+    + rows.map((r, i) => { const [x, y] = pt(i, 100); return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="nr-grid"/>`; }).join('');
+  const any = rows.some(r => r.ok);
+  const shapes = any ? `<polygon points="${poly(rows.map(r => r.ok ? r.nowPct : 0))}" class="nr-now"/><polygon points="${poly(rows.map(r => r.ok ? r.heldPct : 0))}" class="nr-held"/>` : '';
+  const pos = [[200, 26, 'middle'], [296, 82, 'start'], [296, 210, 'start'], [200, 262, 'middle'], [104, 210, 'end'], [104, 82, 'end']];
+  const labels = rows.map((r, i) => { const [x, y, a] = pos[i], w = weak && weak.name === r.name;
+    return `<text x="${x}" y="${y}" text-anchor="${a}" class="nr-lbl${w ? ' w' : ''}">${esc(r.short)}</text><text x="${x}" y="${y + 15}" text-anchor="${a}" class="nr-val">${r.ok ? r.nowPct + '% · ' + r.heldPct + '% Held' : '–'}</text>`; }).join('');
+  const aria = 'Judgement stats. ' + rows.map(r => r.ok ? `${r.name}: ${r.nowPct}% right now, ${r.heldPct}% Held, from ${r.n} questions` : `${r.name}: not enough answers yet, ${r.n} of 3`).join('. ') + '.';
+  return `<svg class="nr-radar" viewBox="0 0 400 290" role="img" aria-label="${esc(aria)}">${grid}${shapes}${labels}</svg>`;
+}
+
+function nrView() {
+  if (!NR || !RD) return '<h1>Your nurse</h1><p class="muted">Not available in this browser.</p>';
+  const p = NR.profile(st, RD, RD_CTX), rows = nrStats(), weak = NR.weakest(rows), wk = RD.week(st, E.today(st));
+  const ups = wk.r + wk.h, last = ((st.sprints && st.sprints.history) || []).slice(-1)[0];
+  const hooks = PK && st.pocket && st.pocket.hooks ? Object.keys(st.pocket.hooks).length : 0;
+  const ranks = NR.RANKS.map((r, i) => `<li class="${i === p.rank ? 'on' : i < p.rank ? 'past' : ''}"${i === p.rank ? ' aria-current="step"' : ''}><i></i><span>${esc(r.name)}</span><span>L${r.level}</span></li>`).join('');
+  const oldNote = rows.some(r => r.oldPct !== null) ? 'Weakest: the lowest of right now and Held (Held counts only questions you first answered a week or more ago).' : 'Weakest, for now: lowest right now. Held joins in once a step has 3 questions a week or more old.';
+  const tr = sprintRun && !sprintRun.done && sprintRun.train ? sprintRun : null;
+  const statRows = rows.map(r => `<div class="nr-row nr-card${weak && weak.name === r.name ? ' weak' : ''}">
+      <div class="nr-row-top"><b>${esc(r.name)}${weak && weak.name === r.name ? ' <span class="nr-tag">weakest</span>' : ''}</b><span>${r.ok ? `<b>${r.nowPct}%</b> right now · <b class="nr-heldtxt">${r.heldPct}%</b> Held` : `– · ${r.n} answered, needs 3`}</span></div>
+      <div class="nr-bar" aria-hidden="true">${r.ok ? `<i class="now" style="width:${r.nowPct}%"></i><i class="held" style="width:${r.heldPct}%"></i>` : ''}</div>
+      <div class="nr-row-n">${r.ok ? `from ${r.n} case question${r.n === 1 ? '' : 's'}` : `answer ${3 - r.n} more without help to show this stat`}</div></div>`).join('');
+  return `<h1>Your nurse</h1>
+  ${tr ? `<section class="panel nr-resume" aria-labelledby="nrrs"><h2 id="nrrs">Training in progress</h2>
+    <p class="small" style="margin:0 0 10px">${esc(tr.train.step)} · question ${tr.idx + 1} of ${tr.items.length}. Your answers so far are saved.</p>
+    <div class="row" style="gap:10px"><button type="button" data-act="sp-resume">Resume training</button><button type="button" class="alt" data-act="nr-discard">Discard it</button></div></section>` : ''}
+  <section class="nr-hero" aria-labelledby="nrlv">
+    <div class="nr-hero-id">${NR.badge(p.rank, `Ward nurse badge: ${p.rankName}, stage ${p.rank + 1} of 5`)}<div class="nr-hero-main">
+    <p class="nr-eye">${esc(p.rankName)} · stage ${p.rank + 1} of 5</p>
+    <div class="nr-hero-top"><p class="nr-lv" id="nrlv">Level ${p.level}</p>
+      <div class="nr-pts"><span>${p.rare} Rare · ${p.holo} Holo</span><b>${p.points} point${p.points === 1 ? '' : 's'}</b></div></div></div></div>
+    <div class="nr-next"><span>${p.level >= NR.TOP ? 'Top level' : `${p.toNext} more point${p.toNext === 1 ? '' : 's'} to Level ${p.level + 1}`}</span>${ups ? `<span class="nr-wk">${ups} frame${ups === 1 ? '' : 's'} up this week</span>` : ''}</div>
+    <div class="nr-pbar" role="progressbar" aria-label="Progress to the next level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.pct}"><i style="width:${p.pct}%"></i></div>
+    ${p.behind ? `<p class="nr-behind">${p.behind} point${p.behind === 1 ? '' : 's'} slipped back after misses. Your level stays; win ${p.behind === 1 ? 'it' : 'them'} back in review.</p>` : ''}
+    <ol class="nr-ranks" aria-label="Ranks">${ranks}</ol>
+    <p class="nr-foot">Points come only from frames: 1 for each card or case question at Rare, 2 at Holo; 10 points a level. A level, once reached, stays.</p>
+  </section>
+  <section class="panel rd-panel" aria-labelledby="nrjs">
+    <h2 id="nrjs">Judgement stats</h2>
+    <p class="small muted" style="margin:0 0 6px">The six steps of clinical judgement, from case questions you answered without help. <b>Right now</b>: the last answer was right. <b class="nr-heldtxt">Held</b>: now Rare or Holo.</p>
+    <div class="nr-radar-wrap">${nrRadar(rows, weak)}</div>
+    <p class="nr-legend" aria-hidden="true"><span><i class="now"></i>Right now</span><span><i class="held"></i>Held</span></p>
+    <div class="nr-cards">${statRows}</div>
+    ${tr ? `<button type="button" class="nr-train" data-act="sp-resume">Resume ${esc(tr.train.step)} training</button>`
+      : weak ? `<button type="button" class="nr-train" data-act="nr-train" data-step="${esc(weak.name)}">Train ${esc(weak.name)} · 5 questions</button>
+      <p class="small muted" style="margin:6px 0 0">${oldNote} Training gives 4 questions from this step and 1 from another, so you still have to read what each one asks.</p>`
+      : `<p class="small muted" style="margin:10px 0 0">Answer 3 case questions in a step without help to see its stat and train it.</p>`}
+  </section>
+  <section class="panel rd-panel">
+    <div class="nr-split"><div><h2 class="nr-clip-h" style="margin:0 0 4px">${NR.clipboard()}<span>Charge nurse check</span></h2><p class="small muted" style="margin:0">${last ? `Last check ${esc(rdDay(last.day))}: <b>${last.pct}%</b>` : 'The end-of-shift check: 10 or 15 questions from all 8 areas, no hints, results at the end.'}</p></div>
+    <button type="button" class="alt" data-nav="exam">Start a check</button></div>
+  </section>
+  <button type="button" class="nr-link" data-nav="hooks"><span><b>Your hooks</b><br><span class="small muted">${hooks} hook${hooks === 1 ? '' : 's'}</span></span><span aria-hidden="true">›</span></button>
+  <p class="small muted" style="margin-top:12px">Ranks borrow the names of Benner’s novice-to-expert stages as a picture of your practice in this app. They are not a prediction of passing the NCLEX.</p>`;
+}
+
+function nrTrainStart(step) {
+  if (!NR || !RD || !NR.STEPS.includes(step)) return;
+  if (sprintRun && !sprintRun.done && !sprintRun.train) { view = 'exam'; render(true); note.textContent = 'Finish or discard your charge nurse check first.'; return; }
+  if (sprintRun && !sprintRun.done && sprintRun.train) { view = 'sprint'; render(true); window.scrollTo(0, 0); return; }   // resume, never restart
+  const t = E.today(st), rows = nrStats(), row = rows.find(r => r.name === step);
+  const due = RQ ? RQ.due(st, t, k => k.indexOf('item:') === 0).map(k => k.slice(5)) : [];
+  const checks = RD.checks(st, t, RD_CTX, rdSkip()).filter(c => c.k.charAt(0) === 'i').map(c => c.k.slice(2));
+  const set5 = NR.trainSet(st, step, NR_ITEMS, RD, RD_CTX, due, checks, t);
+  if (!set5) return;
+  const items = set5.items.map(x => sprintEntry({ itemId: x.id, caseId: x.caseId, cn: RD_CTX.area['i:' + x.id] })).filter(Boolean);
+  if (items.length !== set5.items.length) return;
+  sprintRun = { items, idx: 0, answers: [], done: false, train: { step, mixed: set5.mixed, mix: set5.items.map(x => x.mixed), before: { n: row.n, now: row.nowPct, held: row.heldPct } } };
+  view = 'sprint'; set(withSprint(st, sprintRun)); window.scrollTo(0, 0);
+}
+
+function nrTrainDone() {
+  const t = sprintRun.train, row = nrStats().find(r => r.name === t.step);
+  const right = sprintRun.answers.filter(a => a.score.points === a.score.max).length, miss = sprintRun.items.length - right;
+  const list = sprintRun.items.map((e, i) => { const a = sprintRun.answers[i], ok = a && a.score.points === a.score.max;
+    return `<li><details class="nr-q"><summary><span class="nr-mk ${ok ? 'ok' : 'no'}" role="img" aria-label="${ok ? 'right' : 'missed'}">${ok ? '✓' : '✗'}</span><span class="nr-q-t"><b>${esc(e.caseTitle)}</b>${t.mix[i] ? ` <span class="nr-tag mix">mixed in · ${esc(e.item.cjmm)}</span>` : ''}<br><span class="small muted">${esc(e.item.stem)}</span></span></summary>
+      <div class="nr-q-why"><p class="small">${esc(e.item.why)}</p>${ok ? '' : RQ_BACK}${qaFoot('item', e.item.id)}</div></details></li>`; }).join('');
+  return `<p class="rd-eyebrow">Training · ${esc(t.step)}</p>
+  <h1 style="margin:2px 0 10px">${right} of ${sprintRun.items.length} right without help</h1>
+  <section class="panel rd-panel">
+    <div class="nr-row-top"><b>${esc(t.step)}</b><span class="small">${row.n} answered now</span></div>
+    <p class="nr-move"><b>${nrPct(t.before.now)} → ${nrPct(row.nowPct)}</b> <span class="small muted">right now</span></p>
+    <p class="small" style="margin:0">Held is ${nrPct(row.heldPct)}. It climbs only when these come back after a gap of a week and you still know them.</p>
+  </section>
+  <section class="panel rd-panel"><h2>The ${sprintRun.items.length} questions</h2><p class="small muted" style="margin:-4px 0 6px">Open one to see why.</p><ul class="nr-qlist">${list}</ul>
+    <p class="small muted" style="margin:8px 0 0">${miss ? `${miss === 1 ? 'The one you missed comes' : 'The ' + miss + ' you missed come'} back in review tomorrow. ` : ''}${t.mixed ? `The mixed-in question counts for ${esc(t.mixed)}.` : ''}</p></section>
+  <div class="row" style="margin-top:14px;gap:10px"><button type="button" data-act="sp-exit">Back to Your nurse</button><button type="button" class="alt" data-act="nr-train" data-step="${esc(t.step)}">5 more</button></div>`;
+}
+
+function nrReportView() {
+  const rows = sprintRun.items.map((e, i) => { const a = sprintRun.answers[i]; return { cjmm: e.item.cjmm, cn: e.cn, points: a.score.points, max: a.score.max }; });
+  const area = c => { const r = SP && SP.BLUEPRINT_2026.find(b => b.code === c); return r ? r.name : c; };
+  const r = NR.report(rows, area, SP ? SP.BLUEPRINT_2026.map(b => b.code) : []);
+  const li = (x, w) => `<li${w ? ' class="weak"' : ''}><span>${esc(x.name)}</span><b>${x.right} of ${x.n}</b></li>`;
+  return `<p class="rd-eyebrow">Charge nurse’s report · ${r.n} questions</p>
+  <h1 style="margin:2px 0 6px">${r.right} of ${r.n} calls right</h1>
+  <p class="small muted" style="margin:0 0 12px">${r.pct}% of points (${r.pts} of ${r.max}, with partial credit). A practice score, never a pass prediction.</p>
+  <section class="nr-note" aria-labelledby="nrcn"><div class="nr-note-top">${NR.clipboard()}<p class="nr-note-eye" id="nrcn">Charge nurse’s handoff note</p></div><p class="nr-note-line">${esc(r.line)}</p><p class="nr-note-sub">Written from your results, the same way every time.</p></section>
+  <section class="panel rd-panel"><h2>By judgement step</h2><ul class="nr-list">${r.byStep.map(x => li(x, r.weak && r.weak.name === x.name)).join('')}</ul>
+    ${r.weak ? `<button type="button" class="nr-train" data-act="nr-train" data-step="${esc(r.weak.name)}">Train ${esc(r.weak.name)} · 5 questions</button>` : ''}</section>
+  <section class="panel rd-panel"><h2>By exam area</h2><ul class="nr-list">${r.byArea.map(x => li(x, false)).join('')}</ul></section>
+  <h2>Review each answer</h2>
+  ${sprintRun.items.map((e, i) => { const a = sprintRun.answers[i], full = a && a.score.points === a.score.max;
+    return `<details class="bpage"><summary>${full ? '✓' : '✗'} Q${i + 1} · ${esc(e.caseTitle)} (${a ? a.score.points + '/' + a.score.max : '—'})</summary><p class="small"><b>${esc(e.item.stem)}</b></p><p class="small">${esc(e.item.why)}</p>${full ? '' : RQ_BACK}${qaFoot('item', e.item.id)}</details>`; }).join('')}
+  <div class="row" style="margin-top:14px;gap:10px"><button type="button" data-act="sp-exit">Done</button><button type="button" class="alt" data-act="sp-start" data-n="${r.n}">New ${r.n}-question check</button></div>`;
+}
+
+function nrLevelSheet() {
+  const u = levelUp, p = NR.profile(st, RD, RD_CTX), nm = rdName(u.k), cs = nm.card ? null : RQ_ITEMS[u.k.slice(2)];
+  const what = nm.card ? `<b>${esc(nm.title)}</b>` : `A question in <b>${esc(cs ? cs.title : 'a case')}</b>`;
+  const why = u.frame === 4 ? (nm.card ? `${what} reached Holo: you still knew it three weeks on, and a linked case question was right.` : `${what} reached Holo: you still knew it three weeks on.`) : `${what} reached Rare: you still knew it a week later.`;
+  const rankUp = NR.rankOf(u.to) > NR.rankOf(u.from);
+  return `<div class="rd-sheet" role="dialog" aria-modal="true" aria-labelledby="nrh"><div class="rd-sheet-in">
+    <div class="nr-sheet-id">${NR.badge(NR.rankOf(u.to), `Ward nurse badge: ${NR.RANKS[NR.rankOf(u.to)].name}`)}<div>
+    <p class="rd-eyebrow">${rankUp ? 'New rank · ' : 'Level up · '}${esc(NR.RANKS[NR.rankOf(u.to)].name)}</p>
+    <h2 id="nrh" tabindex="-1" class="nr-sheet-h">Level ${u.from} → ${u.to}</h2></div></div>
+    <p class="small" style="margin:0 0 10px">${why} ${p.points} points in all.</p>
+    <div class="nr-sheet-box"><div class="nr-next"><span>Level ${p.level}</span><span>${p.level >= NR.TOP ? 'Top level' : `${p.toNext} point${p.toNext === 1 ? '' : 's'} to Level ${p.level + 1}`}</span></div>
+      <div class="nr-pbar light" aria-hidden="true"><i style="width:${p.pct}%"></i></div>
+      ${p.nextRank ? `<p class="small muted" style="margin:6px 0 0">${p.levelsToRank} level${p.levelsToRank === 1 ? '' : 's'} to <b>${esc(p.nextRank.name)}</b> (Level ${p.nextRank.level}).</p>` : ''}</div>
+    <p class="small" style="margin:10px 0 0">Points come only from frames. If a card slips back after a miss, its point goes with it until you win it back, but your level stays.</p>
+    <div class="row" style="gap:10px;margin-top:12px"><button type="button" data-act="nr-close">Keep going</button><button type="button" class="alt" data-act="nr-open">Your nurse</button></div>
+  </div></div>`;
+}
+
+function nrClick(el) {
+  const a = el.dataset.act;
+  if (a === 'nr-train') { nrTrainStart(el.dataset.step); return true; }
+  if (a === 'nr-close') { levelUp = null; render(false); return true; }
+  if (a === 'nr-discard') { sprintRun = null; set(withSprint(st, null)); return true; }
+  if (a === 'nr-open') { levelUp = null; view = 'nurse'; render(true); window.scrollTo(0, 0); return true; }
+  return false;
+}
 
 window.claude?.hot?.ready ? window.claude.hot.ready(() => boot(window.claude?.hot?.data)) : boot(null);
 })();

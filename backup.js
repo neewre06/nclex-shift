@@ -3,7 +3,7 @@
    Works offline on file:// and HTTP. */
 (function (root) {
   var SCHEMA_VERSION = 3;
-  var BUILD_VERSION = 'v0.54-R45.3';
+  var BUILD_VERSION = 'v0.54-R46.0';
   var MAIN_KEY = 'nclex-shift-v1';
   var SNAPSHOT_KEY = 'nclex-shift-v1-snapshot';
   var PRE_RESTORE_KEY = 'nclex-shift-v1-pre-restore';
