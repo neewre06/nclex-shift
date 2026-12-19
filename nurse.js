@@ -1,8 +1,9 @@
-/* NCLEX Shift R46.0: Your nurse.
+/* NCLEX Shift R46.0/R46.1: Your nurse.
    Level and rank from frames, judgement stats from case questions answered without help, the training set
    for the weakest step, and the charge nurse's report. Pure logic, no page code. Saved in main progress as
-   st.nurse = { v: 1, peak: highest level reached }. Nothing here is random: the same progress gives the same
-   answer on any day and any device. */
+   st.nurse = { v: 1, peak: highest level reached, tint, pin, title } (R46.1 badge styling, from Gemini's
+   R46.1-G: a colour, an emblem pin and an optional nameplate; ranks stay Benner's stages). Nothing here is
+   random: the same progress gives the same answer on any day and any device. */
 (function (root) {
   'use strict';
 
@@ -17,6 +18,13 @@
     { name: 'Expert', level: 75 }
   ];
   var PER_LEVEL = 10, TOP = 100, MIN_N = 3, OLD_DAYS = 7, SET_SIZE = 5, INTER_AT = 2;
+  // R46.1 badge styling (from Gemini's R46.1-G). Looks only: none of it changes points, levels or ranks.
+  var TINTS = [{ id: 'teal', name: 'Scrub teal', swatch: '#245B5D' }, { id: 'navy', name: 'Night navy', swatch: '#1F3A60' },
+    { id: 'plum', name: 'Ward plum', swatch: '#5A2E54' }, { id: 'sage', name: 'Sage', swatch: '#285A47' }, { id: 'clay', name: 'Terracotta', swatch: '#7E3B2C' }];
+  var PINS = [{ id: 'steth', name: 'Stethoscope' }, { id: 'lamp', name: 'Night lamp' }, { id: 'heart', name: 'Heart' }, { id: 'compass', name: 'Compass' }];
+  var TITLE_MAX = 24;
+  function pick(list, v, fb) { for (var i = 0; i < list.length; i++) if (list[i].id === v) return v; return fb; }
+  function cleanTitle(t) { return typeof t === 'string' ? t.replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX) : ''; }
 
   function isRec(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
@@ -24,8 +32,15 @@
   function realDay(d) { return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d); }
 
   function clean(n) {
-    var peak = isRec(n) && Number.isInteger(n.peak) && n.peak >= 1 && n.peak <= TOP ? n.peak : 1;
-    return { v: 1, peak: peak };
+    var r = isRec(n), peak = r && Number.isInteger(n.peak) && n.peak >= 1 && n.peak <= TOP ? n.peak : 1;
+    return { v: 1, peak: peak, tint: pick(TINTS, r ? n.tint : '', 'teal'), pin: pick(PINS, r ? n.pin : '', 'steth'), title: cleanTitle(r ? n.title : '') };
+  }
+  // Change the badge colour, pin or nameplate. Unknown values keep the current choice.
+  function setPrefs(st, patch) {
+    var s = clone(st || {}), cur = clean(s.nurse), p = isRec(patch) ? patch : {};
+    s.nurse = clean({ v: 1, peak: cur.peak, tint: 'tint' in p ? pick(TINTS, p.tint, cur.tint) : cur.tint,
+      pin: 'pin' in p ? pick(PINS, p.pin, cur.pin) : cur.pin, title: 'title' in p ? p.title : cur.title });
+    return s;
   }
   function ensure(st) { var s = clone(st || {}); s.nurse = clean(s.nurse); return s; }
 
@@ -43,11 +58,12 @@
 
   // Everything the header needs. The level shown never drops: it is the highest of the saved peak and today's.
   function profile(st, R, ctx) {
-    var p = points(st, R, ctx), now = levelOf(p.points), peak = clean(st && st.nurse).peak;
+    var p = points(st, R, ctx), now = levelOf(p.points), n = clean(st && st.nurse), peak = n.peak;
     var level = Math.max(now, peak), start = startOf(level), next = level >= TOP ? null : level * PER_LEVEL;
     var rank = rankOf(level), nr = RANKS[rank + 1] || null;
     return {
       rare: p.rare, holo: p.holo, points: p.points, level: level, rank: rank, rankName: RANKS[rank].name,
+      tint: n.tint, pin: n.pin, title: n.title,
       toNext: next === null ? 0 : Math.max(0, next - p.points),
       behind: Math.max(0, start - p.points),            // points that slipped below this level's start
       pct: next === null ? 100 : Math.max(0, Math.min(100, Math.round(100 * (p.points - start) / PER_LEVEL))),
@@ -57,8 +73,8 @@
   // Raise the saved peak when today's level is higher. Returns the same object when nothing changes.
   function lift(st, R, ctx) {
     var lv = levelOf(points(st, R, ctx).points), n = clean(st && st.nurse);
-    if (lv <= n.peak && isRec(st.nurse) && st.nurse.peak === n.peak && st.nurse.v === 1) return st;
-    var s = clone(st); s.nurse = { v: 1, peak: Math.max(lv, n.peak) }; return s;
+    if (lv <= n.peak && isRec(st.nurse) && JSON.stringify(st.nurse) === JSON.stringify(n)) return st;
+    var s = clone(st); n.peak = Math.max(lv, n.peak); s.nurse = n; return s;
   }
 
   // A question counts once it has been answered without help: right (ok has a day), or missed (m has a day).
@@ -155,15 +171,23 @@
     return { right: right, n: (rows || []).length, pts: pts, max: max, pct: max ? Math.round(100 * pts / max) : 0, byStep: byStep, byArea: Object.keys(areas).sort(function (a, b) { var o = areaOrder || [], x = o.indexOf(a), y = o.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y) || (a < b ? -1 : 1); }).map(function (k) { return areas[k]; }), weak: weak, line: line };
   }
 
-  // Ward badge (from Gemini's R46.0-G art): a scrub-pocket ID with a stethoscope and 5 stage pins lit up to the rank.
-  function badge(rank, label) {
-    var pins = '';
+  // Ward badge (from Gemini's R46.0-G art; pins and colours from R46.1-G): a scrub-pocket ID with an emblem and
+  // 5 stage pins lit up to the rank.
+  function badge(rank, label, opts) {
+    var o = isRec(opts) ? opts : {}, pin = pick(PINS, o.pin, 'steth'), tint = pick(TINTS, o.tint, 'teal'), pins = '', em;
     for (var i = 0; i < 5; i++) pins += '<rect x="' + (23 + i * 7.2).toFixed(1) + '" y="56" width="5.2" height="5" rx="1.6" class="' + (i <= rank ? 'nr-pin-on' : 'nr-pin-off') + '"/>';
-    return '<svg class="nr-badge" viewBox="0 0 80 80" width="64" height="64" role="img" aria-label="' + String(label).replace(/[<>&"]/g, '') + '">' +
-      '<rect x="10" y="14" width="60" height="56" rx="14" class="nr-badge-body"/><rect x="30" y="8" width="20" height="9" rx="4.5" class="nr-badge-clip"/>' +
-      '<circle cx="40" cy="12.5" r="2" class="nr-badge-hole"/><path d="M26 28 v9 a14 14 0 0 0 28 0 v-9" fill="none" class="nr-badge-steth" stroke-width="3" stroke-linecap="round"/>' +
+    if (pin === 'compass') em = '<circle cx="40" cy="36" r="13" fill="none" class="nr-badge-steth" stroke-width="2.4"/><polygon points="40,25 43.5,36 40,39.5 36.5,36" class="nr-badge-dot"/>' +
+      '<polygon points="40,47 36.5,36 40,39.5 43.5,36" fill="none" class="nr-badge-steth" stroke-width="1.8"/><circle cx="40" cy="36" r="2.2" class="nr-badge-bell"/>';
+    else if (pin === 'lamp') em = '<path d="M40 22 c3.5 4.2 4.2 7.5 0 10.5 c-4.2-3 -3.5-6.3 0-10.5 z" class="nr-badge-dot"/><path d="M27 38 h26 l-4 9 h-18 z" fill="none" class="nr-badge-steth" stroke-width="2.4" stroke-linejoin="round"/>' +
+      '<path d="M53 38 c4 0 5 4 2 6.5" fill="none" class="nr-badge-steth" stroke-width="2.2" stroke-linecap="round"/><line x1="33" y1="49" x2="47" y2="49" class="nr-badge-steth" stroke-width="2.4" stroke-linecap="round"/>';
+    else if (pin === 'heart') em = '<path d="M40 48 c-9-5.8-14-10.6-14-16.2 a7.5 7.5 0 0 1 14-3.6 a7.5 7.5 0 0 1 14 3.6 c0 5.6-5 10.4-14 16.2 z" fill="none" class="nr-badge-steth" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<path d="M31 36 h5 l2.2-4.5 l3.2 8.5 l2.4-4 h5.2" fill="none" class="nr-badge-pulse" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
+    else em = '<path d="M26 28 v9 a14 14 0 0 0 28 0 v-9" fill="none" class="nr-badge-steth" stroke-width="3" stroke-linecap="round"/>' +
       '<circle cx="26" cy="27" r="2.6" class="nr-badge-dot"/><circle cx="54" cy="27" r="2.6" class="nr-badge-dot"/>' +
-      '<path d="M40 44 v6" fill="none" class="nr-badge-steth" stroke-width="2.6" stroke-linecap="round"/><circle cx="40" cy="48" r="4.5" class="nr-badge-bell"/>' + pins + '</svg>';
+      '<path d="M40 44 v6" fill="none" class="nr-badge-steth" stroke-width="2.6" stroke-linecap="round"/><circle cx="40" cy="48" r="4.5" class="nr-badge-bell"/>';
+    return '<svg class="nr-badge nr-tint-' + tint + '" viewBox="0 0 80 80" width="64" height="64" role="img" aria-label="' + String(label).replace(/[<>&"]/g, '') + '">' +
+      '<rect x="10" y="14" width="60" height="56" rx="14" class="nr-badge-body"/><rect x="30" y="8" width="20" height="9" rx="4.5" class="nr-badge-clip"/>' +
+      '<circle cx="40" cy="12.5" r="2" class="nr-badge-hole"/>' + em + pins + '</svg>';
   }
   // Clipboard (from Gemini's R46.0-G art), decorative.
   function clipboard() {
@@ -174,6 +198,7 @@
 
   var api = { STEPS: STEPS, SHORT: SHORT, RANKS: RANKS, PER_LEVEL: PER_LEVEL, TOP: TOP, MIN_N: MIN_N, OLD_DAYS: OLD_DAYS,
     clean: clean, ensure: ensure, levelOf: levelOf, startOf: startOf, rankOf: rankOf, points: points, profile: profile, lift: lift,
-    stats: stats, score: score, order: order, weakest: weakest, trainSet: trainSet, report: report, badge: badge, clipboard: clipboard };
+    stats: stats, score: score, order: order, weakest: weakest, trainSet: trainSet, report: report, badge: badge, clipboard: clipboard,
+    TINTS: TINTS, PINS: PINS, TITLE_MAX: TITLE_MAX, setPrefs: setPrefs };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NURSE = api;
 })(this);

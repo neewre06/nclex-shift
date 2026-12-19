@@ -327,21 +327,22 @@ const NAV_ICONS = {
   space: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21h6M12 17v4M7 9a5 5 0 0 1 10 0c0 3-2 4-2 8H9c0-4-2-5-2-8z"/></svg>',
   settings: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>',
   nurse: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0z"/><path d="M5 21a7 7 0 0 1 14 0"/><path d="M12 15v4M10 17h4"/></svg>',
-  blueprint: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6z"/><path d="M9 3v15M15 6v15"/></svg>'
+  blueprint: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6z"/><path d="M9 3v15M15 6v15"/></svg>',
+  guide: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>'
 };
 const NAVSUB = {
   recall: [['hyfeed','V2 Visual Cards'], ['recall','Pearls'], ['wall','Memory Wall'], ['blindspots','Recall Queue'], ['binder','Binder']],
   ward: [['ready','Readiness Board'], ['nurse','Your nurse'], ['week','Shift Report'], ['files','Case Files (' + (window.CASES ? window.CASES.length : 50) + ')'], ['skills','Skill Trees'], ['comm','Station Board']],
-  exam: [['exam','Charge nurse check'], ['blueprint','2026 Blueprint']],
+  exam: [['exam','Charge nurse check'], ['guide','Field Guide'], ['blueprint','2026 Blueprint']],
   more: [['more','Plan'], ['space','Study Space'], ['hooks','My hooks'], ['settings','Backup & Settings']]
 };
 function subnav() {
   const g = ['hyfeed','recall','pearlbook','pearls','wall','blindspots','binder'].includes(view) ? 'recall'
     : ['ready','nurse','week','bay','bundle','files','skills','comm'].includes(view) ? 'ward'
-    : ['exam','sprint','blueprint','trial'].includes(view) ? 'exam'
+    : ['exam','sprint','blueprint','trial','guide','kingdom','cond','twin'].includes(view) ? 'exam'
     : ['more','space','hooks','settings'].includes(view) ? 'more' : null;
   if (!g || view === 'pearls' || view === 'sprint') return '';
-  const active = view === 'pearlbook' ? 'recall' : view === 'bay' || view === 'bundle' ? 'ready' : view;
+  const active = view === 'pearlbook' ? 'recall' : view === 'bay' || view === 'bundle' ? 'ready' : ['kingdom','cond','twin'].includes(view) ? 'guide' : view;
   return `<nav class="subnav" aria-label="Section">${NAVSUB[g].map(x => `<button type="button" class="${active === x[0] ? 'on' : 'alt'}" data-nav="${x[0]}" aria-current="${active === x[0] ? 'page' : 'false'}">${NAV_ICONS[x[0]] || ''}${x[1]}</button>`).join('')}</nav>`;
 }
 
@@ -357,7 +358,7 @@ function render(focus) {
   const cur = view === 'review' ? 'review'
     : ['hyfeed','recall','pearlbook','pearls','wall','blindspots','rq','binder'].includes(view) ? 'hyfeed'
     : ['ready','nurse','week','bay','bundle','files','file','skills','comm'].includes(view) || (view === 'sprint' && sprintRun && sprintRun.train) ? 'files'
-    : ['exam','sprint','blueprint','trial'].includes(view) ? 'exam'
+    : ['exam','sprint','blueprint','trial','guide','kingdom','cond','twin'].includes(view) ? 'exam'
     : ['more','space','hooks','settings'].includes(view) ? 'more'
     : 'today';
   document.querySelectorAll('header [data-nav]').forEach(b => {
@@ -393,6 +394,10 @@ function render(focus) {
   else if (view === 'exam') html = examHubView();
   else if (view === 'sprint') html = sprintView();
   else if (view === 'blueprint') html = blueprintView();
+  else if (view === 'guide') html = gdIndex();
+  else if (view === 'kingdom') html = gdKingdom();
+  else if (view === 'cond') html = gdCond();
+  else if (view === 'twin') html = gdTwin();
   else if (view === 'comm') html = commView();
   else if (view === 'skills') html = skillsView();
   else if (view === 'ready') html = readyView();
@@ -584,6 +589,8 @@ function wardStrip() {
   const head = home.length ? `${home.length === 1 ? nm(home[0]) : home.length + ' teams'} ${home.length > 1 || c.out[home[0]].who.length > 1 || c.out[home[0]].who[0] === 'rn' ? 'are' : 'is'} back` : away.length ? `${nm(next)} ${c.out[next].who.length > 1 || c.out[next].who[0] === 'rn' ? 'are' : 'is'} out` : left ? `${left} task${left === 1 ? '' : 's'} on the board` : 'Board done for today';
   const line = home.length ? 'A report is waiting for you.' : away.length ? `Back in <span class="cm-time" data-back="${c.out[next].back}">${cmFmt(c.out[next].back - now)}</span>` : left ? 'Send someone. 2–4 minutes.' : 'New tasks arrive tomorrow.';
   const who = home.length ? c.out[home[0]].who : away.length ? c.out[next].who : ['joel', 'rosa', 'maya', 'ken'];
+  // R46.1: when the board has nothing waiting (no report, no team out), the strip shows today's shift event instead.
+  const sh = !home.length && !away.length && typeof gdShiftCard === 'function' ? gdShiftCard() : ''; if (sh) return sh;
   return `<section class="ward-strip" aria-labelledby="wsh"><span class="ws-faces" aria-hidden="true">${cmFaces(who, who.length > 2 ? 30 : 36)}</span><div class="ws-copy"><h2 id="wsh">${esc(head)}</h2><p class="small muted" style="margin:0">${line}</p></div><button type="button" class="${home.length ? '' : 'alt'}" data-act="cm-open" aria-label="${home.length ? 'Open the report' : 'Open the station board'}">${home.length ? 'Report' : 'Board'}</button></section>`;
 }
 function today() {
@@ -703,6 +710,8 @@ function rqBoot() {
   // R46.0: repair the saved nurse record and catch the level up to the frames, quietly (no sheet at start).
   levelUp = null;
   if (NR && RD) { const n = NR.lift(Object.assign({}, st, { nurse: NR.clean(st.nurse) }), RD, RD_CTX); if (JSON.stringify(n.nurse) !== JSON.stringify(st.nurse)) { st = n; if (ls) E.save(ls, st); } }
+  // R46.1: repair the Field Guide record (drill bests and today's shift event).
+  if (window.GUIDE && st.guide !== undefined) { const g = window.GUIDE.clean(st.guide); if (JSON.stringify(g) !== JSON.stringify(st.guide)) { st = Object.assign({}, st, { guide: g }); if (ls) E.save(ls, st); } }
   if (view === 'pocket' || view === 'hook' || view === 'bay' || view === 'bundle' || view === 'nurse') view = 'today';
 }
 // Any scored case or sprint question. Help from the Strategy Lens is not a miss, and not proof of recall either.
@@ -741,7 +750,7 @@ function rqCommit(ok, opt) {
 }
 function rqLine(cur) {
   if (cur.retry) return rq.fb.ok ? 'Good second look. It still comes back tomorrow, because same-day repeats don’t count.' : 'Still settling. It comes back tomorrow.';
-  const x = RQ.rec(st, cur.k); if (!x) { const r = rdKeyOf(cur.k); return RD && r && RD_CTX.area[r] ? 'Spaced check. Frame: ' + RD.FRAMES[rdStep(r)] + '. ' + rdNextLine(r) : ''; }
+  const x = RQ.rec(st, cur.k); if (!x) { const r = rdKeyOf(cur.k); return RD && r && RD_CTX.area[r] ? (rq.shift ? 'Shift event. Frame: ' : 'Spaced check. Frame: ') + RD.FRAMES[rdStep(r)] + '. ' + rdNextLine(r) : ''; }
   if (x.done) return 'Repaired: five right answers on five different days.';
   return (rq.fb.ok ? rq.fb.hint ? 'Right with your hook open, so it counts as Seen and repeats this gap. ' : rq.fb.unsure ? 'Right, but not sure, so it repeats this gap. ' : `Step ${x.step} of ${RQ.GAPS.length}. ` : 'You’ll see it once more today. ') + 'Comes back ' + rqDay(x.due) + '.';
 }
@@ -771,7 +780,7 @@ function rqItem(cur, q) {
   const gate = !fb && cueFirstOn() && SP && SP.supportsCueFirst(it) && !rq.show;
   return `${e.patient ? `<p class="small muted" style="margin:0 0 8px"><b>${esc(e.patient.alias)}</b> · ${esc(e.patient.setting || '')}${e.patient.one_liner ? ' — ' + esc(e.patient.one_liner) : ''}</p>` : ''}${e.policy_exhibit ? policyHtml(e.policy_exhibit) : ''}
   ${e.timeline.length ? `<details class="exhibit" open><summary>Chart · ${esc(e.patient ? e.patient.alias : q.cs.title)}</summary><div class="scroll"><table class="ext"><tbody>${e.timeline.map(x => `<tr><th scope="row">${esc(x.t)}</th><td>${esc(x.data)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
-  ${handoffExhibit(e.handoff)}<h1 class="rq-stem">${esc(it.stem)}</h1>
+  ${handoffExhibit(e.handoff)}${gdIntent(it)}<h1 class="rq-stem">${esc(it.stem)}</h1>
   ${gate ? `<div class="cue-gate"><p class="small"><b>Form your call first.</b> Then check it against the choices.</p><button type="button" data-act="rq-show">Show choices</button></div>`
     : `<form id="q" novalidate>${body(it, fb ? fb.picks : null)}<p class="err" id="err" role="status"></p>${fb ? '' : '<div class="row"><button type="submit" data-sure="1">Commit · I’m sure</button><button type="submit" class="alt" data-sure="0">Commit · Not sure</button></div>'}</form>`}
   ${fb ? rqFoot(cur, `<p class="small" style="margin:0 0 6px">${fb.score.points} of ${fb.score.max} points</p><p style="margin:0">${esc(it.why)}</p>${qaFoot('item', it.id)}`) : ''}`;
@@ -801,7 +810,7 @@ function rqView() {
   const q = rqGet(cur.k), x = RQ.rec(st, cur.k);
   const head = `<div class="sprint-bar"><span class="small"><b>Review</b> · ${rq.i + 1} of ${rq.list.length}${cur.retry ? ' · Second look' : ''}</span><button type="button" class="link" data-act="rq-exit">Stop here</button></div>`;
   if (!q) return head + '<p>This question is no longer in the app.</p><button type="button" data-act="rq-next">Next</button>';
-  const eyebrow = `<p class="eyebrow">${esc(q.from)}${q.type === 'item' ? ' · ' + esc(q.title) + ' · ' + esc(tname(q.it)) : q.type === 'card' ? ' · ' + esc(q.c.system) : ''}${x && !rq.fb ? ` · ${esc(RQ_WHY[x.why])}` : !x && !cur.retry ? ' · Spaced check' : ''}</p>`;
+  const eyebrow = `<p class="eyebrow">${rq.shift ? 'Shift event · ' : ''}${esc(q.from)}${q.type === 'item' ? ' · ' + esc(q.title) + ' · ' + esc(tname(q.it)) : q.type === 'card' ? ' · ' + esc(q.c.system) : ''}${x && !rq.fb ? ` · ${esc(RQ_WHY[x.why])}` : !x && !cur.retry && !rq.shift ? ' · Spaced check' : ''}</p>`;
   return head + eyebrow + (q.type === 'card' ? rqCard(cur, q) : q.type === 'item' ? rqItem(cur, q) : rqComm(cur, q));
 }
 function rqPage() {
@@ -1171,7 +1180,7 @@ function sprintView() {
   <p class="eyebrow">${esc(entry.caseTitle)} · ${esc(tname(it))}</p>
   ${spPatient}${spPolicy}${spChart}${handoffExhibit(entry.handoff)}
   ${draftBadge('item', it.id)}
-  <h1 style="font-size:1.2rem">${esc(it.stem)}</h1>
+  ${gdIntent(it)}<h1 style="font-size:1.2rem">${esc(it.stem)}</h1>
   <form id="q" novalidate>${body(it, null)}<p class="err" id="err" role="status"></p>
   <div class="row"><button type="submit" data-sure="1">Commit · I’m sure</button><button type="submit" class="alt" data-sure="0">Commit · Not sure</button></div></form>`;
 }
@@ -1530,7 +1539,7 @@ function fileplay() {
     ${P.objected[it.id] ? `<p class="objection drop" role="status">Objection!</p><p class="small">${a ? esc(H.why) : 'Sustained: line ' + (H.flaw + 1) + ' is unsafe. Now make your case below.'}</p>` : P.last === 'overruled' ? '<p class="overruled" role="status">Overruled. That line holds up. Read it again: which one puts someone at risk?</p>' : '<p class="small muted">Tap the line you object to.</p>'}</div>`;
   }
   if (objDone) {
-    h += `<h2 class="qstem">${esc(it.stem)}</h2>`;
+    h += `${gdIntent(it)}<h2 class="qstem">${esc(it.stem)}</h2>`;
     if (useCueGate) {
       h += `<div class="cue-gate"><p class="small"><b>Form your call first</b> before seeing the options. What is your clinical priority or action here?</p><div class="row" style="gap:8px"><button type="button" data-act="cue-show" data-id="${esc(it.id)}">Show choices</button><button type="button" class="link" data-act="cue-toggle">Always show choices immediately</button></div></div>`;
     } else {
@@ -1611,6 +1620,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tour]');if
   if(a==='next'){tour++;drawTour();return;}
   const fin=a!=='skip';tour=null;drawTour();if(a==='orient')view='files';set(E.setOnboard(st,{skipped:!fin,step:fin?TOUR.length:0}));});
 app.addEventListener('keydown',e=>{const g=e.target.closest&&e.target.closest('g[role=button][data-act]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();g.dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
+// rc2 (Gemini F2): Enter in the nameplate box saves it, like the Save button, and keeps the cursor in the box.
+app.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.target&&e.target.id==='nr-title'&&window.NURSE){e.preventDefault();set(window.NURSE.setPrefs(st,{title:e.target.value}),false);const i=app.querySelector('#nr-title');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}}});
 document.addEventListener('keydown',e=>{if(tour!=null&&e.key==='Escape'){tour=null;drawTour();set(E.setOnboard(st,{skipped:true}));}});
 addEventListener('resize',()=>{if(tour!=null)drawTour();});
 addEventListener('offline-change',()=>{if(view==='settings'||view==='today')render(false);});
@@ -1679,7 +1690,7 @@ const policyHtml=p=>/^Rules for this case/.test(p)?`<p class="note-in policy">${
 const policyBox=id=>{const p=POLICY_OF(id);return p?policyHtml(p):'';};
 function rounds(sh){
   const id=sh.rounds[sh.r],it=item(id),a=sh.answers[id]||{},done=!!a.score,faded=E.lensFaded(st,it.type);
-  let h=`<p class="eyebrow">Rounds · question ${sh.r+1} of ${sh.rounds.length} · ${tname(it)}</p>${policyBox(id)}<h1>${esc(it.stem)}</h1>`;
+  let h=`<p class="eyebrow">Rounds · question ${sh.r+1} of ${sh.rounds.length} · ${tname(it)}</p>${policyBox(id)}${gdIntent(it)}<h1>${esc(it.stem)}</h1>`;
   h+=`<form id="q" novalidate>${body(it,done?a.picks:null)}<p class="err" id="err" role="status"></p>`;
   if(!done)h+=`<div class="row"><button type="submit">Lock my answer</button>${faded&&!lensOpen?'<button type="button" class="link" data-act="lens">Lens (you rarely need it now)</button>':lensOpen?'':'<button type="button" class="alt" data-act="lens">Strategy Lens</button>'}</div>`;
   h+='</form>';
@@ -2135,6 +2146,7 @@ app.addEventListener('click', e => {
   const pb = e.target.closest('[data-act^="pk-"],[data-act^="hk-"]'); if (pb && PK && pkClick(pb)) return;
   const bn = e.target.closest('[data-act^="bn-"]'); if (bn && BN && RD && bnClick(bn)) return;
   const nr = e.target.closest('[data-act^="nr-"]'); if (nr && NR && RD && nrClick(nr)) return;
+  const gd = e.target.closest('[data-act^="gd-"]'); if (gd && GD && RD && gdClick(gd)) return;
   const fu = e.target.closest('[data-act="fu-close"],[data-act="fu-board"]'); if (fu) { frameUp = null; if (fu.dataset.act === 'fu-board') { view = 'ready'; render(true); window.scrollTo(0, 0); } else render(false); return; }
   const rb2 = e.target.closest('[data-act="rd-bed"]'); if (rb2 && RD && RQ) { rdBedStart(rb2.dataset.a, 5); return; }
   const r1 = e.target.closest('[data-act^="chest-"],[data-act^="rep-"],[data-act="rd-focus"],[data-act="rd-unfocus"]');
@@ -2587,19 +2599,26 @@ function nrView() {
       <div class="nr-row-top"><b>${esc(r.name)}${weak && weak.name === r.name ? ' <span class="nr-tag">weakest</span>' : ''}</b><span>${r.ok ? `<b>${r.nowPct}%</b> right now · <b class="nr-heldtxt">${r.heldPct}%</b> Held` : `– · ${r.n} answered, needs 3`}</span></div>
       <div class="nr-bar" aria-hidden="true">${r.ok ? `<i class="now" style="width:${r.nowPct}%"></i><i class="held" style="width:${r.heldPct}%"></i>` : ''}</div>
       <div class="nr-row-n">${r.ok ? `from ${r.n} case question${r.n === 1 ? '' : 's'}` : `answer ${3 - r.n} more without help to show this stat`}</div></div>`).join('');
-  return `<h1>Your nurse</h1>
+  const nrSty = nrStyleOpen ? `<div class="nr-cust" role="region" aria-label="Badge style">
+      <p class="nr-cust-lbl">Badge colour</p><div class="nr-sw-row" role="group" aria-label="Badge colour">${NR.TINTS.map(t => `<button type="button" class="nr-sw${p.tint === t.id ? ' on' : ''}" data-act="nr-tint" data-v="${t.id}" aria-pressed="${p.tint === t.id}"><i style="background:${t.swatch}"></i><span>${esc(t.name)}</span></button>`).join('')}</div>
+      <p class="nr-cust-lbl">Emblem pin</p><div class="nr-sw-row" role="group" aria-label="Emblem pin">${NR.PINS.map(x => `<button type="button" class="nr-pinbtn${p.pin === x.id ? ' on' : ''}" data-act="nr-pin" data-v="${x.id}" aria-pressed="${p.pin === x.id}">${esc(x.name)}</button>`).join('')}</div>
+      <label class="nr-cust-lbl" for="nr-title">Nameplate (optional, up to ${NR.TITLE_MAX} characters)</label>
+      <div class="nr-title-row"><input id="nr-title" class="nr-title-in" type="text" maxlength="${NR.TITLE_MAX}" autocomplete="off" placeholder="E · Night shift" value="${esc(p.title)}"><button type="button" class="nr-title-btn" data-act="nr-title">Save</button></div>
+      <p class="nr-cust-note">Looks only: colour, pin and nameplate never change points, levels or ranks.</p></div>` : '';
+  return `<div class="nr-head-row"><h1>Your nurse</h1><button type="button" class="alt nr-cust-tog" data-act="nr-style" aria-expanded="${nrStyleOpen}">${nrStyleOpen ? 'Done' : 'Badge style'}</button></div>
   ${tr ? `<section class="panel nr-resume" aria-labelledby="nrrs"><h2 id="nrrs">Training in progress</h2>
     <p class="small" style="margin:0 0 10px">${esc(tr.train.step)} · question ${tr.idx + 1} of ${tr.items.length}. Your answers so far are saved.</p>
     <div class="row" style="gap:10px"><button type="button" data-act="sp-resume">Resume training</button><button type="button" class="alt" data-act="nr-discard">Discard it</button></div></section>` : ''}
-  <section class="nr-hero" aria-labelledby="nrlv">
-    <div class="nr-hero-id">${NR.badge(p.rank, `Ward nurse badge: ${p.rankName}, stage ${p.rank + 1} of 5`)}<div class="nr-hero-main">
-    <p class="nr-eye">${esc(p.rankName)} · stage ${p.rank + 1} of 5</p>
+  <section class="nr-hero nr-tint-${p.tint}" aria-labelledby="nrlv">
+    <div class="nr-hero-id">${NR.badge(p.rank, `Ward nurse badge: ${p.rankName}, stage ${p.rank + 1} of 5`, { pin: p.pin, tint: p.tint })}<div class="nr-hero-main">
+    <p class="nr-eye">${esc(p.rankName)} · stage ${p.rank + 1} of 5${p.title ? ` · <span class="nr-plate">${esc(p.title)}</span>` : ''}</p>
     <div class="nr-hero-top"><p class="nr-lv" id="nrlv">Level ${p.level}</p>
       <div class="nr-pts"><span>${p.rare} Rare · ${p.holo} Holo</span><b>${p.points} point${p.points === 1 ? '' : 's'}</b></div></div></div></div>
     <div class="nr-next"><span>${p.level >= NR.TOP ? 'Top level' : `${p.toNext} more point${p.toNext === 1 ? '' : 's'} to Level ${p.level + 1}`}</span>${ups ? `<span class="nr-wk">${ups} frame${ups === 1 ? '' : 's'} up this week</span>` : ''}</div>
     <div class="nr-pbar" role="progressbar" aria-label="Progress to the next level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.pct}"><i style="width:${p.pct}%"></i></div>
     ${p.behind ? `<p class="nr-behind">${p.behind} point${p.behind === 1 ? '' : 's'} slipped back after misses. Your level stays; win ${p.behind === 1 ? 'it' : 'them'} back in review.</p>` : ''}
     <ol class="nr-ranks" aria-label="Ranks">${ranks}</ol>
+    ${nrSty}
     <p class="nr-foot">Points come only from frames: 1 for each card or case question at Rare, 2 at Holo; 10 points a level. A level, once reached, stays.</p>
   </section>
   <section class="panel rd-panel" aria-labelledby="nrjs">
@@ -2678,7 +2697,7 @@ function nrLevelSheet() {
   const why = u.frame === 4 ? (nm.card ? `${what} reached Holo: you still knew it three weeks on, and a linked case question was right.` : `${what} reached Holo: you still knew it three weeks on.`) : `${what} reached Rare: you still knew it a week later.`;
   const rankUp = NR.rankOf(u.to) > NR.rankOf(u.from);
   return `<div class="rd-sheet" role="dialog" aria-modal="true" aria-labelledby="nrh"><div class="rd-sheet-in">
-    <div class="nr-sheet-id">${NR.badge(NR.rankOf(u.to), `Ward nurse badge: ${NR.RANKS[NR.rankOf(u.to)].name}`)}<div>
+    <div class="nr-sheet-id">${NR.badge(NR.rankOf(u.to), `Ward nurse badge: ${NR.RANKS[NR.rankOf(u.to)].name}`, (n => ({ pin: n.pin, tint: n.tint }))(NR.clean(st.nurse)))}<div>
     <p class="rd-eyebrow">${rankUp ? 'New rank · ' : 'Level up · '}${esc(NR.RANKS[NR.rankOf(u.to)].name)}</p>
     <h2 id="nrh" tabindex="-1" class="nr-sheet-h">Level ${u.from} → ${u.to}</h2></div></div>
     <p class="small" style="margin:0 0 10px">${why} ${p.points} points in all.</p>
@@ -2696,6 +2715,139 @@ function nrClick(el) {
   if (a === 'nr-close') { levelUp = null; render(false); return true; }
   if (a === 'nr-discard') { sprintRun = null; set(withSprint(st, null)); return true; }
   if (a === 'nr-open') { levelUp = null; view = 'nurse'; render(true); window.scrollTo(0, 0); return true; }
+  // R46.1 badge style: looks only (colour, pin, nameplate).
+  if (a === 'nr-style') { nrStyleOpen = !nrStyleOpen; render(false); const b = app.querySelector('[data-act="nr-style"]'); if (b) b.focus(); return true; }
+  if (a === 'nr-tint' || a === 'nr-pin') { set(NR.setPrefs(st, a === 'nr-tint' ? { tint: el.dataset.v } : { pin: el.dataset.v }), false); const b = app.querySelector(`[data-act="${a}"][data-v="${el.dataset.v}"]`); if (b) b.focus(); return true; }
+  if (a === 'nr-title') { const i = app.querySelector('#nr-title'); set(NR.setPrefs(st, { title: i ? i.value : '' }), false); const b = app.querySelector('[data-act="nr-title"]'); if (b) b.focus(); return true; }
+  return false;
+}
+
+// ---------- R46.1 Field Guide: 13 kingdoms, condition and twin cards, the twin drill, shift events ----------
+// Everything here reads frames; nothing here writes them. The drill keeps only a best score (st.guide).
+const GD = window.GUIDE;
+let gdK = 'glands', gdC = 'dka', gdP = 'dka-hhs', gdDrill = null, nrStyleOpen = false;
+function gdRows() { return GD.summary(HY_V054.HY_CARDS, id => rdStep('c:' + id)); }
+function gdOk() { return !!(GD && RD && RD_CTX && window.HY_V054); }
+function gdIndex() {
+  if (!gdOk()) return '<h1>Field Guide</h1><p class="muted">Not available in this browser.</p>';
+  const rows = gdRows(), held = rows.reduce((a, r) => a + r.held, 0), total = rows.reduce((a, r) => a + r.n, 0);
+  const list = rows.map(r => `<button type="button" class="gd-row${r.pairs.length ? ' has' : ''}" style="--kc:${r.k.col}" data-act="gd-king" data-v="${r.k.id}">${GD.emblem(r)}
+    <span class="gd-row-main"><span class="gd-row-top"><b>${esc(r.k.name)}</b><span class="gd-row-n">${r.held} of ${r.n} Held</span></span>
+    <span class="gd-row-sub">${r.pairs.length ? `<b>${r.pairs.length * 2} conditions</b>` : 'Conditions coming'} · ${r.lit} of 4 places lit</span></span><span class="gd-chev" aria-hidden="true">›</span></button>`).join('');
+  return `<h1>Field Guide</h1>
+  <p class="small muted" style="margin:-4px 0 10px">Your ${total} cards in 13 kingdoms, by body system. A kingdom lights up only as its cards reach Rare and Holo. 12 conditions so far, as 6 twin pairs, all drafts until signed off.</p>
+  <div class="gd-chips"><span class="gd-chip on">${held} of ${total} cards Held</span><span class="gd-chip">6 twin pairs</span></div>
+  <div class="gd-list">${list}</div>
+  <p class="small muted" style="margin:12px 0 0">The ward’s 8 beds are still how the exam weighs these; the kingdoms are how you study them. Both fill from the same frames.</p>`;
+}
+function gdStarLine(x, held, holo) {
+  if (x.stars === 0) return `Lights up at ${x.need} Held card${x.need === 1 ? '' : 's'} (you have ${held})`;
+  if (x.stars === 1) return `Second star at ${Math.ceil(x.need / 2)} Holo (you have ${holo})`;
+  if (x.stars === 2) return `Third star at ${x.need} Holo (you have ${holo})`;
+  return 'All three stars lit';
+}
+function gdKingdom() {
+  if (!gdOk()) return gdIndex();
+  const rows = gdRows(), r = rows.find(x => x.k.id === gdK) || rows[0];
+  const places = r.structures.map(x => `<li class="gd-st"><span class="gd-st-t"><b>${esc(x.name)}</b><span class="small muted">${gdStarLine(x, r.held, r.holo)}</span></span><span class="gd-stars" role="img" aria-label="${x.stars} of 3 stars">${'★'.repeat(x.stars)}<span class="gd-off">${'☆'.repeat(3 - x.stars)}</span></span></li>`).join('');
+  const conds = r.pairs.map(p => [p.a, p.b].map(id => { const c = GD.CONDITIONS[id], tw = GD.CONDITIONS[id === p.a ? p.b : p.a];
+    return `<button type="button" class="gd-cond" data-act="gd-cond" data-v="${id}"><span><b>${esc(c.name)}</b><br><span class="small muted">Twin: ${esc(tw.short)} · from ${esc(p.card)}</span></span>${rdChip(rdStep('c:' + p.card))}</button>`; }).join('')).join('');
+  const cards = r.cards.map(c => `<li class="gd-card"><span><span class="muted">${esc(c.id.slice(3))}</span> · ${esc(c.title)}</span>${rdChip(rdStep('c:' + c.id))}</li>`).join('');
+  return `<button type="button" class="link gd-back" data-nav="guide">‹ Field Guide</button>
+  <p class="rd-eyebrow">Kingdom</p><h1 style="margin:2px 0 4px">${esc(r.k.name)}</h1>
+  <p class="small muted" style="margin:0 0 10px">${r.held} of ${r.n} cards Held · ${r.holo} Holo · ${r.lit} of 4 places lit</p>
+  ${GD.scene(r)}
+  <section class="panel rd-panel" aria-labelledby="gdpl"><h2 id="gdpl">Places</h2><p class="small muted" style="margin:-4px 0 6px">Each place lights up only from your frames: the first star from Held cards, more stars from Holo. Nothing to buy and nothing to wait for.</p><ul class="gd-sts">${places}</ul></section>
+  <section class="panel rd-panel" aria-labelledby="gdco"><h2 id="gdco">Conditions</h2>${r.pairs.length ? `<div class="gd-conds">${conds}</div><p class="small muted" style="margin:8px 0 0">Drafts until E signs them off. The frame shown is the card’s own.</p>` : '<p class="small muted" style="margin:0">None in this kingdom yet.</p>'}</section>
+  <section class="panel rd-panel" aria-labelledby="gdca"><h2 id="gdca">Cards in this kingdom</h2><ul class="gd-cards">${cards}</ul></section>`;
+}
+function gdSrc(keys) { return `<p class="gd-src">Source: ${keys.map(s => esc(GD.SRC[s])).join('; ')}</p>`; }
+function gdCond() {
+  if (!gdOk() || !GD.CONDITIONS[gdC]) return gdIndex();
+  const c = GD.CONDITIONS[gdC], p = GD.pair(c.pair), k = GD.kingdom(p.kingdom), tw = GD.CONDITIONS[p.a === gdC ? p.b : p.a];
+  const secs = GD.SECTIONS.map(([key, title], i) => `<section class="panel rd-panel gd-sec${key === 'trap' ? ' trap' : ''}"><h2>${i + 1} · ${key === 'apart' ? 'Apart from its twin, ' + esc(tw.short) : title}</h2><p>${esc(c[key][0])}</p>${gdSrc(c[key][1])}</section>`).join('');
+  return `<button type="button" class="link gd-back" data-act="gd-king" data-v="${k.id}">‹ ${esc(k.name)}</button>
+  <div class="gd-chips"><span class="gd-draft">Draft · needs E’s sign-off</span>${rdChip(rdStep('c:' + c.card))}</div>
+  <h1 style="margin:6px 0 2px">${esc(c.name)}</h1><p class="small muted" style="margin:0 0 12px">${esc(k.name)} · Twin: ${esc(tw.short)} · Card ${esc(c.card)}</p>
+  ${secs}
+  ${c.breaks ? `<section class="panel rd-panel gd-sec"><h2>Where the picture breaks</h2><p>${esc(c.breaks[0])}</p>${gdSrc(c.breaks[1])}</section>` : ''}
+  <div class="row" style="gap:10px;margin-top:12px"><button type="button" data-act="gd-twin" data-v="${p.id}">Compare with ${esc(tw.short)}</button><button type="button" class="alt" data-nav="hyfeed">Open the cards</button></div>
+  <p class="small muted" style="margin:10px 0 0">Built from card ${esc(c.card)} and the sources on each section. A draft until E signs it off. The frame is the card’s own: nothing here adds points.</p>`;
+}
+function gdDrillView(p, A, B) {
+  const d = gdDrill, n = p.cues.length, best = (GD.clean(st.guide).twins[p.id] || {}).best;
+  if (d.done) return `<p class="nr-move" style="margin:0"><b>${d.score} of ${n}</b> <span class="small muted">told apart</span></p>
+    <p class="small" style="margin:6px 0 0">${best !== undefined ? `Best so far: ${best} of ${n}. ` : ''}Practice only: this drill never changes frames or levels.</p>
+    <div class="row" style="gap:10px;margin-top:10px"><button type="button" data-act="gd-drill">Again</button><button type="button" class="alt" data-act="gd-drill-close">Done</button></div>`;
+  const cue = p.cues[d.i], opts = [['a', A.short], ['b', B.short], ['both', 'Both']];
+  return `<p class="small muted" style="margin:0 0 6px">Cue ${d.i + 1} of ${n} · Which one does it fit?</p>
+    <p class="gd-cue">${esc(cue.q)}</p>
+    <div class="gd-opts" role="group" aria-label="Your answer">${opts.map(([v, l]) => `<button type="button" class="gd-opt${d.pick === null ? '' : v === cue.ans ? ' ok' : d.pick === v ? ' no' : ''}" data-act="gd-ans" data-v="${v}"${d.pick === null ? '' : ' disabled'}>${esc(l)}</button>`).join('')}</div>
+    ${d.pick !== null ? `<p class="gd-fb ${d.pick === cue.ans ? 'ok' : 'no'}" role="status"><b>${d.pick === cue.ans ? 'Right.' : `Not this time: ${cue.ans === 'both' ? 'both' : esc(cue.ans === 'a' ? A.short : B.short)}.`}</b> ${esc(cue.why)}</p>
+    <button type="button" data-act="gd-next" style="margin-top:8px">${d.i + 1 < n ? 'Next cue' : 'See how you did'}</button>` : ''}`;
+}
+function gdTwin() {
+  if (!gdOk() || !GD.pair(gdP)) return gdIndex();
+  const p = GD.pair(gdP), A = GD.CONDITIONS[p.a], B = GD.CONDITIONS[p.b], k = GD.kingdom(p.kingdom), rec = GD.clean(st.guide).twins[p.id];
+  const rows = p.rows.map(r => `<div class="gd-tr"><b>${esc(r[0])}</b><span>${esc(r[1])}</span><span>${esc(r[2])}</span></div>`).join('');
+  const drilling = gdDrill && gdDrill.id === p.id;
+  return `<button type="button" class="link gd-back" data-act="gd-king" data-v="${k.id}">‹ ${esc(k.name)}</button>
+  <div class="gd-chips"><span class="gd-draft">Draft · needs E’s sign-off</span></div>
+  <h1 style="margin:6px 0 10px">${esc(A.short)} and ${esc(B.short)}, side by side</h1>
+  <section class="gd-tell"><b>The tell-apart:</b> ${esc(p.tell)}</section>
+  <section class="panel rd-panel"><h2>Side by side</h2><div class="gd-tr gd-th"><span></span><span>${esc(A.short)}</span><span>${esc(B.short)}</span></div>${rows}${gdSrc(p.rowSrc)}</section>
+  <section class="panel rd-panel"><h2>Same first steps</h2><p>${esc(p.same[0])}</p>${gdSrc(p.same[1])}</section>
+  <section class="panel rd-panel" aria-labelledby="gddr"><h2 id="gddr">Tell them apart</h2>
+    ${drilling ? gdDrillView(p, A, B) : `<p class="small muted" style="margin:-4px 0 8px">${p.cues.length} cues, one at a time: ${esc(A.short)}, ${esc(B.short)} or both. ${rec ? `Best so far: ${rec.best} of ${p.cues.length}.` : ''} Practice only: it never changes frames or levels.</p>
+    <button type="button" data-act="gd-drill">Tell them apart · ${p.cues.length} cues</button>`}</section>
+  <div class="row" style="gap:10px;margin-top:12px"><button type="button" class="alt" data-act="gd-cond" data-v="${p.a}">${esc(A.short)} card</button><button type="button" class="alt" data-act="gd-cond" data-v="${p.b}">${esc(B.short)} card</button></div>`;
+}
+// Intent line: part of the case, like the stem, so answers still count as given without help.
+function gdIntent(it) {
+  const t = GD && it ? GD.intent(it.id) : '';
+  return t ? `<section class="gd-intent"><p class="gd-intent-eye">If nothing changes</p><p style="margin:0">${esc(t)}</p></section>` : '';
+}
+// Today's shift event: one Safety & Leadership case question a day (due reviews first, then spaced checks, then new).
+function gdShiftCands() {
+  const t = E.today(st), ok = id => { const a = RD_CTX.area['i:' + id]; return (a === 'CN-MOC' || a === 'CN-SIPC') && RQ_ITEMS[id] && !(window.RELEASE && RELEASE.withdrawn && RELEASE.withdrawn('items', id)); };
+  const due = RQ.due(st, t, k => k.indexOf('item:') === 0).map(k => k.slice(5)).filter(ok);
+  const checks = RD.checks(st, t, RD_CTX, rdSkip()).filter(c => c.k.charAt(0) === 'i').map(c => c.k.slice(2)).filter(ok);
+  const fresh = NR_ITEMS.map(x => x.id).filter(id => ok(id) && !RD.rec(st, 'i:' + id));
+  return [...new Set(due.concat(checks, fresh))];
+}
+function gdShiftCard() {   // shown in place of Today's ward strip when the board has nothing waiting; same height
+  if (!gdOk() || !RQ) return '';
+  // rc2 (Gemini F3): an event started today is dropped if its question has since been withdrawn or removed.
+  const gone = id => !RQ_ITEMS[id] || !!(window.RELEASE && RELEASE.withdrawn && RELEASE.withdrawn('items', id));
+  const t = E.today(st), pk = GD.shiftPick(st, gdShiftCands(), t, gone); if (!pk) return '';
+  const cs = RQ_ITEMS[pk.k], it = cs && cs.items.find(x => x.id === pk.k); if (!it) return '';
+  const rec = RD.rec(st, 'i:' + pk.k), time = ((cs.timeline || [])[0] || {}).t || '';
+  if (pk.started && rec && rec.l === t) return '';   // done for today: the board strip comes back
+  return `<section class="ward-strip gd-shift" aria-labelledby="wsh"><span class="gd-shift-ico" aria-hidden="true"><svg viewBox="0 0 40 44" width="30" height="33"><rect x="5" y="7" width="30" height="33" rx="6" fill="#7D490C"/><rect x="13" y="3" width="14" height="7" rx="3" fill="#F0B04A"/><path d="M12 18h16M12 24h16M12 30h10" stroke="#FFF7E8" stroke-width="2.2" stroke-linecap="round"/></svg></span>
+    <div class="ws-copy"><p class="gd-shift-eye">Shift event${/^\d{4}$/.test(time) ? ' · ' + esc(time) : ''} · Safety &amp; Leadership</p><h2 id="wsh">${esc(cs.title)}</h2></div>
+    <button type="button" data-act="gd-shift" data-v="${esc(pk.k)}" aria-label="Take the shift event: ${esc(cs.title)}, 1 question">${pk.started ? 'Back to it' : 'Take it'}</button></section>`;
+}
+function gdClick(el) {
+  const a = el.dataset.act, v = el.dataset.v;
+  if (a === 'gd-king' && GD.kingdom(v)) { gdK = v; gdDrill = null; view = 'kingdom'; render(true); window.scrollTo(0, 0); return true; }
+  if (a === 'gd-cond' && GD.CONDITIONS[v]) { gdC = v; gdDrill = null; view = 'cond'; render(true); window.scrollTo(0, 0); return true; }
+  if (a === 'gd-twin' && GD.pair(v)) { gdP = v; gdDrill = null; view = 'twin'; render(true); window.scrollTo(0, 0); return true; }
+  // rc2 (Gemini F1): every drill step puts keyboard focus on the next thing to press, not on the page.
+  const fx = sel => { const b = app.querySelector(sel); if (b) b.focus(); };
+  if (a === 'gd-drill') { gdDrill = { id: gdP, i: 0, pick: null, score: 0, done: false }; render(false); const h = document.getElementById('gddr'); if (h) h.scrollIntoView({ block: 'start' }); fx('[data-act="gd-ans"]'); return true; }
+  if (a === 'gd-drill-close') { gdDrill = null; render(false); fx('[data-act="gd-drill"]'); return true; }
+  if (a === 'gd-ans' && gdDrill && gdDrill.pick === null && !gdDrill.done) {
+    const p = GD.pair(gdDrill.id); gdDrill.pick = v; if (p && v === p.cues[gdDrill.i].ans) gdDrill.score++; render(false); fx('[data-act="gd-next"]'); return true;
+  }
+  if (a === 'gd-next' && gdDrill && gdDrill.pick !== null) {
+    const p = GD.pair(gdDrill.id);
+    if (gdDrill.i + 1 < p.cues.length) { gdDrill.i++; gdDrill.pick = null; render(false); fx('[data-act="gd-ans"]'); return true; }
+    gdDrill.done = true; set(GD.recordDrill(st, p.id, gdDrill.score, E.today(st)), false); fx('[data-act="gd-drill"]'); return true;
+  }
+  if (a === 'gd-shift' && RQ_ITEMS[v]) {
+    const t = E.today(st); st = GD.startShift(st, v, t); if (ls) E.save(ls, st);
+    rq = { list: [{ k: 'item:' + v, retry: false }], i: 0, log: [], shift: true }; rqFresh(); view = 'rq'; render(true); window.scrollTo(0, 0); return true;
+  }
   return false;
 }
 

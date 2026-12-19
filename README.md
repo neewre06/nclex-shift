@@ -1,4 +1,31 @@
-# NCLEX Shift · v0.54-R46.0 (Your nurse)
+# NCLEX Shift · v0.54-R46.1 (Field Guide) · final
+
+## R46.1 on top of R46.0
+Built from the merged plan in Doc 08 (review folder): Claude's R46.1 mockup with the parts of Gemini's R46.1-G and R46.2-G worth keeping. Thanks to Gemini for the badge colours and pins, the twin drill idea, SIADH vs DI, and the kingdom scene art.
+
+No card, case or artwork changed, and all 210 cards stay draft. The new clinical text (12 condition cards, 6 twin cards, 3 intent lines) is a **draft until E signs it off**, from open sources only (OpenRN CC BY 4.0, the 2024 hyperglycemic crises consensus report and open-access papers), with a source on every section. Backups from R43.6.2 onward still import; R46.0 can import an R46.1 backup (it drops only the badge style).
+
+- **Field Guide (Map → Field Guide)**, between Charge nurse check and the 2026 Blueprint.
+  - **13 kingdoms** by body system hold all 210 cards, each card in exactly one: Heart & Circulation, Brain & Nerves, Lungs & Airway, Glands & Hormones, Gut & Liver, Kidneys, Fluids & IV, Blood & Immunity, Surgery, Skin & Bones, Mothers & Newborns, Children, Mind, Medicines, Safety & Leadership (11 to 20 cards each). The ward's 8 beds are still the exam view.
+  - **Kingdom scenes light up only from frames** (scene art adapted from Gemini's R46.2-G dioramas). Each kingdom has 4 places; a place's first star needs a share of the kingdom's cards Held (10%, 30%, 60%, all), the second half that many at Holo, the third that many at Holo. No currency, no idle income, no timers, no creatures, no fog.
+  - **12 condition cards as 6 twin pairs:** DKA / HHS, left / right heart failure, SIADH / DI, ischemic / hemorrhagic stroke, placenta previa / abruption, croup / epiglottitis. Each card: What it is, Cues, First priority, Apart from its twin, Common trap, and Where the picture breaks where it matters, each with its source.
+  - **Twin cards:** the tell-apart line, the pair side by side, the shared first steps, and **Tell them apart**: 5 cues, one at a time (one, the other, or both), with the reason after each. Answer orders differ by pair and no cue names its answer. Only the best score and the day are saved; the drill never changes frames, levels or the ladder.
+- **Intent lines.** Three case questions (Fruity question 2, The bathroom scale question 2, Lunch tray question 2) show "If nothing changes" before the question. The line is part of the case, like the stem, never names an option (a test checks that no 3 words in a row match any option), so answers still count as given without help.
+- **Shift event (Today).** One Safety & Leadership case question a day (Management of Care or Safety and Infection Control): questions due in review first, then spaced checks, then new ones. It opens as a one-question review with the same scoring, frames and Recall Queue as anywhere else; only the framing is new.
+- **Badge style (Your nurse → Badge style).** From Gemini's R46.1-G: 5 colours, 4 emblem pins and an optional nameplate (24 characters, tags made plain). Looks only; ranks stay Benner's five stages.
+- **New data:** `guide` inside main progress: `{ v: 1, twins: { pair: { best, d } }, shift: { d, k } }`, and `tint`, `pin`, `title` in `nurse`. Both travel in backups and are repaired at start.
+
+### Final (from rc2)
+- **Kingdom scenes stay in.** E chose to keep them in R46.1. Gemini is now improving their art, UI and effects (Doc 17); the rule that they light only from Held and Holo cards stays.
+- **Shift event** takes the ward strip's place only when the board is quiet; the strip comes back once the event is done for the day.
+
+### rc2 (from Gemini's audit, Docs 12–14, each fix checked by Claude)
+- **Tell them apart:** keyboard focus now moves to the next thing to press at every step (the answers, Next cue, Again), instead of falling back to the page.
+- **Nameplate:** Enter in the nameplate box saves it, like the Save button.
+- **Shift event:** if today's question is withdrawn after you started it, a new one is picked; an event already done today stays hidden.
+- **Clinical drafts:** the full 2024 potassium rule for DKA and HHS (below 3.5 hold insulin and replace; 3.5–5.0 add potassium to the fluids; above 5.0 none added; recheck 2 hours after insulin, then every 4); SIADH correction limits as the 2023 review gives them (about 10 mmol/L in the first 24 hours, US 10–12, then 8 a day, 6–8 for a high-risk client); previa's pain row softened to "Often painless (may have cramping)"; new "Where the picture breaks" for hemorrhagic stroke (subarachnoid headache) and croup (quieter can mean tiring), so all 12 cards have one; the croup source's title corrected ("Croup in the paediatric emergency department").
+
+# Earlier: v0.54-R46.0 (Your nurse)
 
 ## R46.0 on top of R45.3
 Final R46.0 merges Claude's build with the best of Gemini's independent R46.0-G (ward badge emblem, clipboard art, outlined stat cards, the lighter handoff note) and the fixes from both reviews (Docs 03, 05 and 06 in the review folder). Thanks to Gemini for the art and two careful reviews.
